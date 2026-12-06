@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ThemeProvider } from "./context/ThemeContext";
 import Header from "./components/Header";
 import FilterBar from "./components/FilterBar";
@@ -7,14 +7,12 @@ import Panel from "./components/Panel";
 import InsightsPanel from "./components/InsightsPanel";
 import ProductsTable from "./components/ProductsTable";
 import LdecMaquettePanel from "./components/LdecMaquettePanel";
+import LdecHero from "./components/LdecHeroLazy";
 import { CategoryBarChart, OriginBarChart, StatusDonut, TrainingBarChart, TrendLineChart } from "./components/Charts";
 import { buildDashboard, presetRange } from "./lib/analytics";
 import { PRODUCTS, TRAININGS } from "./lib/generateData";
 import { DATA_START, TODAY } from "./lib/dates";
 import type { Filters, RangePreset, Segment } from "./lib/types";
-
-// The interactive 3D viewer only loads when the user asks for it.
-const LdecHero = lazy(() => import("./components/LdecHero"));
 
 const INITIAL_FILTERS: Filters = {
   ...presetRange("12m"),
@@ -64,11 +62,7 @@ function DashboardView() {
         {/* LDEC 3D maquettes built for the company */}
         <LdecMaquettePanel onOpen={() => setShowScene(true)} />
 
-        {showScene && (
-          <Suspense fallback={null}>
-            <LdecHero onClose={() => setShowScene(false)} />
-          </Suspense>
-        )}
+        {showScene && <LdecHero onClose={() => setShowScene(false)} />}
 
         <FilterBar
           filters={filters}

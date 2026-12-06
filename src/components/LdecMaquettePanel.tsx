@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { LDEC_HERO } from "../generated/ldec3d-hero.js";
-import { attachHandle, setCardSlot, useLdecScene } from "./Ldec3D";
+import { attachHandle, SceneErrorBoundary, setCardSlot, useLdecScene } from "./Ldec3D";
 
 interface Props {
   /** opens the fullscreen viewer — the same mounted scene moves there */
@@ -19,7 +19,36 @@ const FACTS = [
    a static poster covers the first frames and doubles as a fallback when
    WebGL is unavailable.
    ============================================================ */
-export default function LdecMaquettePanel({ onOpen }: Props) {
+export default function LdecMaquettePanel(props: Props) {
+  return (
+    <SceneErrorBoundary fallback={<MaquetteFallback {...props} />}>
+      <MaquetteCard {...props} />
+    </SceneErrorBoundary>
+  );
+}
+
+/* Static version: used when the 3D scene could not start in this browser. */
+function MaquetteFallback({ onOpen }: Props) {
+  return (
+    <section className="overflow-hidden rounded-3xl border border-[#e8c877]/40 bg-[#0d1b2e] shadow-xl shadow-slate-900/20">
+      <div className="relative">
+        <img src={LDEC_HERO} alt="ماكيتات LDEC — برج الشركة وموقع البناء" className="h-[280px] w-full object-cover sm:h-[340px]" />
+        <div className="absolute inset-x-3 bottom-3 rounded-xl bg-black/60 px-3 py-2 text-[11px] leading-relaxed text-white/90 backdrop-blur">
+          المتصفح/الجهاز ده مش بيشغّل WebGL، فالمجسم الحي مش هيظهر — دي صورة الماكيت.
+        </div>
+        <button
+          type="button"
+          onClick={onOpen}
+          className="absolute left-3 top-3 rounded-full bg-gradient-to-br from-[#e8c877] to-[#b8912f] px-3.5 py-1.5 text-[11px] font-extrabold text-[#0d1b2e] shadow-lg"
+        >
+          ⛶ عرض كامل الشاشة
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function MaquetteCard({ onOpen }: Props) {
   const stageRef = useRef<HTMLDivElement | null>(null);
   const [failed, setFailed] = useState(false);
   const [ready, setReady] = useState(false);

@@ -1,5 +1,42 @@
 @import "tailwindcss";
 
+/* Local Cairo (bundled): the dashboard must not depend on fonts.googleapis.com,
+   which is blocked in sandboxed previews — a blocked stylesheet can stall the
+   first paint and leave the page blank. */
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./assets/fonts/cairo-arabic-400-normal.woff2") format("woff2"),
+    url("./assets/fonts/cairo-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("./assets/fonts/cairo-arabic-400-normal.woff2") format("woff2"),
+    url("./assets/fonts/cairo-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url("./assets/fonts/cairo-arabic-700-normal.woff2") format("woff2"),
+    url("./assets/fonts/cairo-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Cairo";
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+  src: url("./assets/fonts/cairo-arabic-800-normal.woff2") format("woff2"),
+    url("./assets/fonts/cairo-latin-800-normal.woff2") format("woff2");
+}
+
+
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {

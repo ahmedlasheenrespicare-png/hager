@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, useEffect, useState, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import "../generated/ldec3d-runtime.js";
 import ldecCss from "../generated/ldec3d.styles.js";
@@ -77,10 +77,12 @@ function createScene(): LdecHandle {
       el.appendChild(overlaySlot);
       // one frame, so the canvas has its final size before the renderer boots
       requestAnimationFrame(() => {
+        // a synchronous throw inside the scene must not unmount the dashboard
         try {
           window.__ldecBoot?.();
         } catch (err) {
           console.error("LDEC scene failed to boot:", err);
+          el.innerHTML = "";
         }
       });
     },
@@ -220,4 +222,24 @@ function LdecOverlay({ handle }: { handle: LdecHandle }) {
       </div>
     </>
   );
+}
+
+/* ============================================================
+   Safety net: if WebGL / the scene throws, the dashboard keeps working and
+   the card falls back to the poster instead of blanking the whole page.
+   ============================================================ */
+export class SceneErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  componentDidCatch(err: unknown) {
+    console.error("LDEC scene error:", err);
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
 }
