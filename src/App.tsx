@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useMemo, useState } from "react";
 import { ThemeProvider } from "./context/ThemeContext";
 import Header from "./components/Header";
 import FilterBar from "./components/FilterBar";
@@ -6,11 +6,15 @@ import KpiCard from "./components/KpiCard";
 import Panel from "./components/Panel";
 import InsightsPanel from "./components/InsightsPanel";
 import ProductsTable from "./components/ProductsTable";
+import LdecMaquettePanel from "./components/LdecMaquettePanel";
 import { CategoryBarChart, OriginBarChart, StatusDonut, TrainingBarChart, TrendLineChart } from "./components/Charts";
 import { buildDashboard, presetRange } from "./lib/analytics";
 import { PRODUCTS, TRAININGS } from "./lib/generateData";
 import { DATA_START, TODAY } from "./lib/dates";
 import type { Filters, RangePreset, Segment } from "./lib/types";
+
+// The interactive 3D viewer only loads when the user asks for it.
+const LdecHero = lazy(() => import("./components/LdecHero"));
 
 const INITIAL_FILTERS: Filters = {
   ...presetRange("12m"),
@@ -20,6 +24,7 @@ const INITIAL_FILTERS: Filters = {
 
 function DashboardView() {
   const [filters, setFilters] = useState<Filters>(INITIAL_FILTERS);
+  const [showScene, setShowScene] = useState(false);
 
   // Single source of truth: every KPI, chart and table is derived from these filters.
   const data = useMemo(() => buildDashboard(filters, PRODUCTS, TRAININGS), [filters]);
@@ -55,6 +60,15 @@ function DashboardView() {
 
       <main className="relative mx-auto max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
         <Header />
+
+        {/* LDEC 3D maquettes built for the company */}
+        <LdecMaquettePanel onOpen={() => setShowScene(true)} />
+
+        {showScene && (
+          <Suspense fallback={null}>
+            <LdecHero onClose={() => setShowScene(false)} />
+          </Suspense>
+        )}
 
         <FilterBar
           filters={filters}

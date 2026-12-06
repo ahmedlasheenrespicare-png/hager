@@ -55,3 +55,15 @@
 html.dark .custom-scrollbar::-webkit-scrollbar-thumb {
   background: #334155;
 }
+
+/* ============================================================
+   LDEC 3D card: fade in the view chips once the scene is live
+   ============================================================ */
+@keyframes ldec-chips-in {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.ldec-chips { animation: ldec-chips-in 0.4s ease-out both; }
+
+/* the scene has its own palette; let its canvas not inherit dashboard colours */
+.ldec-embed canvas { outline: none; }

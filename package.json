@@ -4,9 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build",
-    "preview": "vite preview"
+    "dev": "npm run gen:ldec && vite",
+    "build": "npm run gen:ldec && vite build",
+    "preview": "vite preview",
+    "gen:ldec": "node tools/build-ldec-assets.mjs && node tools/bundle-ldec-runtime.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
