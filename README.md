@@ -45,6 +45,21 @@ npm run build    # بناء اللوحة (ملف واحد) إلى dist/
 - **المخرجات:** `scene/assets/coffee-fortune.mp4` (٣٥ ثانية، ٣٠ إطار/ث،
   بالصوت الأصلي)، `coffee-audio.m4a`، `coffee-poster.jpg`، والخلفية `coffee-plate.jpg`.
 
+### مشهد الحيطة (كلام على الحيطة)
+
+`scene/wall.html` — صورة الشاب على الحيطة الحمراء + صوت أغنية + كلمات من
+`scene/assets/wall.srt` في مكان الكتابة اللي كانت على الحيطة، بنفس لونها
+(`#EFBA98`) وخط كوفي هندسي (`wall-kufi-700.woff2`).
+
+```bash
+npm run render:wall                          # MP4 كامل (62 ثانية)
+node tools/render-wall.mjs --stills 47,55    # لقطات في /tmp/wall-stills
+node tools/render-wall.mjs --start 43 --end 58   # مقطع
+```
+
+الملفات: `wall-clean.jpg` (الصورة بعد إزالة الكتابة القديمة)، `wall-audio.m4a`
+(الصوت من الفيديو)، `wall.srt` (الكلمات)، والمخرج `wall-quote.mp4`.
+
 ### الإيقاع (الضربات)
 
 الفيديو بيهتز ويعمل فلاش خفيف على ضربات الأغنية نفسها. الضربات مستخرجة من التراك

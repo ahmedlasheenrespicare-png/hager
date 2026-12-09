@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "render:coffee": "node tools/render-coffee.mjs",
-    "beats": "node tools/detect-beats.mjs"
+    "beats": "node tools/detect-beats.mjs",
+    "render:wall": "node tools/render-wall.mjs"
   },
   "dependencies": {
     "clsx": "2.1.1",
