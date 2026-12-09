@@ -28,6 +28,7 @@ import {
   drawFrame,
   makeGrain,
   makeSoftSprite,
+  makeGlow,
   nodeFonts,
   durationFor,
   DEFAULT_TIMES,
@@ -135,6 +136,7 @@ async function main() {
   const factory = (w, h) => createCanvas(w, h);
   const grain = makeGrain(factory);
   const steamSprite = makeSoftSprite(factory);
+  const glowSprite = makeGlow(factory);
   const fonts = nodeFonts();
 
   const canvas = createCanvas(W, H);
@@ -142,7 +144,7 @@ async function main() {
   const scratch = createCanvas(900, 1600);
 
   const assets = {
-    plate, grain, steamSprite, scratch, fonts,
+    plate, grain, steamSprite, glowSprite, scratch, fonts,
     captions: DEFAULT_CAPTIONS,
     times: DEFAULT_TIMES,
     dur: DURATION,

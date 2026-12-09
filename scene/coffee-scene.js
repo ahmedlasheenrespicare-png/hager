@@ -80,14 +80,40 @@ function mulberry32(seed) {
 const rand = mulberry32(20261209);
 
 /** warm bokeh glints scattered over the water */
-export const BOKEH = Array.from({ length: 22 }, () => ({
-  x: lerp(-0.05, 1.05, rand()) * W,
-  y: lerp(0.34, 0.50, rand() * rand() + rand() * 0.3) * H,
-  r: lerp(1.5, 6.5, rand() * rand() + 0.15),
-  a: lerp(0.03, 0.14, rand()),
-  ph: rand() * TAU,
-  sp: lerp(0.5, 1.9, rand()),
-}));
+/* Bright spots measured on the photo (windows, lamps, reflections).
+   Each one blooms on the beat — that is the "city lights" effect from
+   the reference clip. Coordinates are normalised to the photo.        */
+export const LIGHTS = [
+  { u: 0.021, v: 0.442, r: 0.0654, a: 0.95, ph: 0.00 },
+  { u: 0.927, v: 0.163, r: 0.0646, a: 0.93, ph: 3.88 },
+  { u: 0.188, v: 0.314, r: 0.0615, a: 0.87, ph: 1.48 },
+  { u: 0.365, v: 0.395, r: 0.0497, a: 0.62, ph: 5.37 },
+  { u: 0.365, v: 0.331, r: 0.0482, a: 0.58, ph: 2.97 },
+  { u: 0.844, v: 0.203, r: 0.0439, a: 0.49, ph: 0.57 },
+  { u: 0.365, v: 0.267, r: 0.0419, a: 0.45, ph: 4.45 },
+  { u: 0.917, v: 0.802, r: 0.0388, a: 0.38, ph: 2.05 },
+  { u: 0.573, v: 0.302, r: 0.0341, a: 0.28, ph: 5.93 },
+  { u: 0.292, v: 0.640, r: 0.0337, a: 0.28, ph: 3.53 },
+  { u: 0.979, v: 0.698, r: 0.0326, a: 0.25, ph: 1.13 },
+  { u: 0.750, v: 0.291, r: 0.0310, a: 0.22, ph: 5.01 },
+  { u: 0.292, v: 0.709, r: 0.0306, a: 0.21, ph: 2.61 },
+  { u: 0.469, v: 0.523, r: 0.0290, a: 0.18, ph: 0.21 },
+  { u: 0.292, v: 0.849, r: 0.0247, a: 0.08, ph: 4.10 },
+];
+
+/** soft round bloom used for the background lights */
+export function makeGlow(factory, size = 128) {
+  const cv = factory(size, size);
+  const g = cv.getContext("2d");
+  const grd = g.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grd.addColorStop(0, "rgba(255,255,255,0.95)");
+  grd.addColorStop(0.22, "rgba(255,246,226,0.55)");
+  grd.addColorStop(0.55, "rgba(255,214,158,0.16)");
+  grd.addColorStop(1, "rgba(255,200,140,0)");
+  g.fillStyle = grd;
+  g.fillRect(0, 0, size, size);
+  return cv;
+}
 
 /** steam wisps rising off the cup */
 export const STEAM = Array.from({ length: 4 }, (_, i) => ({
@@ -176,7 +202,7 @@ function drawFlourish(ctx, x, y, s, alpha) {
    soundtrack that is muxed into the MP4.                            */
 export const BEAT_JOLT = 26;      // px of downward jolt at full strength
 export const BEAT_ZOOM = 0.014;   // extra scale at full strength
-export const BEAT_FLASH = 0.07;   // additive white veil at full strength
+export const BEAT_FLASH = 0.025;  // additive white veil at full strength
 const BEAT_TAU = 0.095;           // decay constant (s)
 
 /** 0..1 impulse envelope for time `t` (attack 20ms, exp decay) */
@@ -409,6 +435,8 @@ export function drawFrame(ctx, t, A) {
     showSteam = true,
     showGrain = true,
     scratch = null,
+    glowSprite = null,
+    lightGain = 1,
   } = A;
   if (!plate) return;
 
@@ -424,62 +452,31 @@ export function drawFrame(ctx, t, A) {
   const p = plateTransform(t, dur, beat);
   drawPlate(ctx, plate, p, beat, t, scratch);
 
-  /* ---------- 2. warm horizon glow ---------- */
-  const glow = ctx.createRadialGradient(W * 0.62, H * 0.335, 10, W * 0.62, H * 0.335, W * 0.55);
-  glow.addColorStop(0, "rgba(255,178,96,0.16)");
-  glow.addColorStop(0.45, "rgba(255,140,70,0.06)");
-  glow.addColorStop(1, "rgba(255,120,60,0)");
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, W, H);
-  ctx.restore();
-
-  /* ---------- 3. bokeh glints ---------- */
-  ctx.save();
-  ctx.globalCompositeOperation = "lighter";
-  for (const b of BOKEH) {
-    const pulse = 0.55 + 0.45 * Math.sin(t * b.sp + b.ph);
-    const g = ctx.createRadialGradient(b.x, b.y, 0, b.x, b.y, b.r * 3.2);
-    g.addColorStop(0, `rgba(255,214,158,${(b.a * pulse).toFixed(3)})`);
-    g.addColorStop(0.4, `rgba(255,196,132,${(b.a * pulse * 0.35).toFixed(3)})`);
-    g.addColorStop(1, "rgba(255,180,120,0)");
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(b.x, b.y, b.r * 3.2, 0, TAU);
-    ctx.fill();
+  /* ---------- 2. background lights bloom on the beat ---------- */
+  if (glowSprite && lightGain) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    for (const L of LIGHTS) {
+      const x = p.x + L.u * p.w;
+      const y = p.y + L.v * p.h;
+      const breathe = 0.55 + 0.45 * Math.sin(t * 1.9 + L.ph);
+      const k = (0.10 + 0.95 * beat) * L.a * lightGain * (0.62 + 0.38 * breathe);
+      if (k < 0.012) continue;
+      const r = L.r * p.w * (1 + 0.85 * beat);
+      ctx.globalAlpha = clamp(k * 0.5, 0, 0.9);
+      ctx.drawImage(glowSprite, x - r, y - r, r * 2, r * 2);
+    }
+    // a soft wash that lifts the whole skyline with the hit
+    if (beat > 0.01) {
+      const wash = ctx.createRadialGradient(W * 0.5, H * 0.22, 40, W * 0.5, H * 0.22, W * 0.8);
+      wash.addColorStop(0, `rgba(255,226,186,${(0.05 * beat * lightGain).toFixed(3)})`);
+      wash.addColorStop(1, "rgba(255,206,150,0)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
   }
-  ctx.restore();
-
-  /* ---------- 4. grade: teal shadows, warm horizon ---------- */
-  ctx.save();
-  ctx.globalCompositeOperation = "overlay";
-  const grade = ctx.createLinearGradient(0, 0, 0, H);
-  grade.addColorStop(0, "rgba(30,104,98,0.85)");
-  grade.addColorStop(0.30, "rgba(58,132,120,0.55)");
-  grade.addColorStop(0.36, "rgba(255,160,86,0.75)");
-  grade.addColorStop(0.46, "rgba(120,150,120,0.35)");
-  grade.addColorStop(0.72, "rgba(24,86,88,0.55)");
-  grade.addColorStop(1, "rgba(10,30,32,0.75)");
-  ctx.fillStyle = grade;
-  ctx.fillRect(0, 0, W, H);
-
-  ctx.globalCompositeOperation = "multiply";
-  const lift = ctx.createLinearGradient(0, H * 0.45, 0, H);
-  lift.addColorStop(0, "rgba(255,255,255,1)");
-  lift.addColorStop(0.55, "rgba(232,240,236,1)");
-  lift.addColorStop(1, "rgba(150,170,166,1)");
-  ctx.fillStyle = lift;
-  ctx.fillRect(0, H * 0.45, W, H * 0.55);
-
-  // cool the top of the sky only – keeps the sunset band warm
-  ctx.globalCompositeOperation = "soft-light";
-  const sky = ctx.createLinearGradient(0, 0, 0, H * 0.34);
-  sky.addColorStop(0, "rgba(18,86,92,0.85)");
-  sky.addColorStop(1, "rgba(18,86,92,0)");
-  ctx.fillStyle = sky;
-  ctx.fillRect(0, 0, W, H * 0.34);
-  ctx.restore();
 
   /* ---------- 4b. beat flash ---------- */
   if (beat > 0.003) {
@@ -525,8 +522,8 @@ export function drawFrame(ctx, t, A) {
   /* ---------- 7. vignette ---------- */
   const vig = ctx.createRadialGradient(W * 0.5, H * 0.53, H * 0.22, W * 0.5, H * 0.53, H * 0.72);
   vig.addColorStop(0, "rgba(0,0,0,0)");
-  vig.addColorStop(0.6, "rgba(4,10,10,0.22)");
-  vig.addColorStop(1, "rgba(2,6,6,0.62)");
+  vig.addColorStop(0.6, "rgba(4,10,10,0.10)");
+  vig.addColorStop(1, "rgba(2,6,6,0.34)");
   ctx.save();
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
@@ -603,7 +600,7 @@ export function drawFrame(ctx, t, A) {
     ctx.shadowColor = "rgba(0,0,0,0.7)";
     ctx.shadowBlur = 22;
     ctx.fillStyle = "rgba(255,255,255,0.97)";
-    ctx.font = fonts.brush(54);
+    ctx.font = fonts.brush(64);
     ctx.fillText("قراءة فنجان", W / 2, H * 0.474);
 
     ctx.shadowBlur = 0;
