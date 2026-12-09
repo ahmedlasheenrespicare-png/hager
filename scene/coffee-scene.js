@@ -167,40 +167,6 @@ function drawFlourish(ctx, x, y, s, alpha) {
   ctx.restore();
 }
 
-/** TikTok-ish note mark, drawn with the brand colours fringed */
-function drawNoteMark(ctx, x, y, size, alpha) {
-  const path = () => {
-    ctx.beginPath();
-    // stem + flag
-    ctx.moveTo(x + 0.34 * size, y + 0.10 * size);
-    ctx.bezierCurveTo(x + 0.34 * size, y + 0.02 * size, x + 0.62 * size, y + 0.0 * size, x + 0.70 * size, y + 0.06 * size);
-    ctx.bezierCurveTo(x + 0.93 * size, y + 0.16 * size, x + 0.98 * size, y + 0.30 * size, x + 0.96 * size, y + 0.44 * size);
-    ctx.bezierCurveTo(x + 0.86 * size, y + 0.33 * size, x + 0.74 * size, y + 0.28 * size, x + 0.64 * size, y + 0.28 * size);
-    ctx.lineTo(x + 0.64 * size, y + 0.73 * size);
-    ctx.lineTo(x + 0.34 * size, y + 0.73 * size);
-    ctx.closePath();
-    // the head of the note
-    ctx.moveTo(x + 0.34 * size + 0.19 * size, y + 0.73 * size);
-    ctx.arc(x + 0.34 * size, y + 0.73 * size, 0.19 * size, 0, TAU);
-  };
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  const fringe = [
-    ["#25f4ee", -0.045, -0.03],
-    ["#fe2c55", 0.045, 0.03],
-    ["#ffffff", 0, 0],
-  ];
-  for (const [color, dx, dy] of fringe) {
-    ctx.save();
-    ctx.translate(dx * size, dy * size);
-    ctx.fillStyle = color;
-    path();
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
 /* --- the photo transform ------------------------------------ */
 /* Measured on scene/assets/coffee-plate.jpg (the night shot):
    the chest / phone line sits at 58.5% of the photo height and
@@ -286,7 +252,6 @@ export function drawFrame(ctx, t, A) {
     captions = DEFAULT_CAPTIONS,
     handle = DEFAULT_HANDLE,
     brand = "HAGER",
-    showWatermark = true,
     showSteam = true,
     showGrain = true,
   } = A;
@@ -453,24 +418,6 @@ export function drawFrame(ctx, t, A) {
     ctx.restore();
   }
 
-  /* ---------- 9. TikTok-style watermark ---------- */
-  if (showWatermark) {
-    ctx.save();
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    drawNoteMark(ctx, W - 116, H * 0.775, 34, 0.9);
-    ctx.fillStyle = "rgba(255,255,255,0.92)";
-    ctx.font = fonts.wordmark;
-    ctx.shadowColor = "rgba(0,0,0,0.45)";
-    ctx.shadowBlur = 10;
-    ctx.fillText("TikTok", W - 78, H * 0.775 + 46);
-    ctx.font = fonts.handle;
-    ctx.fillStyle = "rgba(255,255,255,0.82)";
-    ctx.shadowBlur = 6;
-    ctx.fillText("@" + handle, W - 78, H * 0.775 + 70);
-    ctx.restore();
-  }
-
   /* ---------- 10. end card ---------- */
   const endAt = captionsEnd(captions.length, A.times) + 0.8;
   const endAlpha =
@@ -532,8 +479,6 @@ export function browserFonts() {
     caption: (px) => `800 ${px}px Cairo, "Noto Naskh Arabic", serif`,
     brand: '400 14px Cairo, Tahoma, sans-serif',
     big: '700 44px Cairo, Tahoma, sans-serif',
-    wordmark: '700 21px Cairo, Tahoma, sans-serif',
-    handle: '400 15px Cairo, Tahoma, sans-serif',
   };
 }
 
@@ -545,7 +490,5 @@ export function nodeFonts(families = {}) {
     caption: (px) => `${px}px ${cap}`,
     brand: `14px ${ui}`,
     big: `44px ${uiBold}`,
-    wordmark: `21px ${uiBold}`,
-    handle: `15px ${ui}`,
   };
 }

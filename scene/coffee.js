@@ -70,7 +70,6 @@ const A = {
   dur,
   showSteam: false, // no cup in the night photo
   showGrain: true,
-  showWatermark: true,
 };
 
 /* ---------- playback ---------- */
