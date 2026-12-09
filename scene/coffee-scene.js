@@ -23,25 +23,33 @@ export const HOLD = 0.95;       // fully visible until here (in-slot)
 export const OUT = 1.35;        // faded out by here (in-slot)
 export const FADE = 0.6;        // fade from/to black at both ends
 
+/* The official caption plan: one card per line, times taken from the
+   source edit (mm:ss.mmm). Cards are shown until the next one starts,
+   leaving the little breath the original clip has between lines.      */
+export const DEFAULT_TIMES = [
+  1.59, 3.3, 5.16, 6.7, 9.06, 10.25, 11.99, 13.8, 15.43,
+  17.24, 19.01, 20.93, 22.38, 24.05, 26.31, 27.56, 28.95, 30.98,
+];
+
 export const DEFAULT_CAPTIONS = [
-  "انا خده مرتاح",
-  "انا خده خسبان",
-  "لبعد جراح",
-  "ولك بشخص زمان",
-  "دنيتي مقفولة",
-  "على قدك وبس",
-  "في حدوة وسخوت",
-  "من غير ولك حس",
-  "وقرت عتاب",
-  "ريحت الراس",
-  "وخرجت خلاص",
-  "من بين الناس",
-  "والغيت مشاوير",
-  "خانت خداية",
-  "وقفلت بيبان",
-  "خانت متسابة",
-  "ولك عاد بيأثر",
-  "ايتها بعاد",
+  "أنا كده كسبان.",
+  "لا بعد جراح ولا",
+  "بشكي زمان.",
+  "دنيتي مقفولة على",
+  "قدي وبس.",
+  "في هدوء وسكوت من",
+  "غير ولا حس.",
+  "وفرت عتاب.",
+  "ريحت الراس.",
+  "وخرجت خلاص من",
+  "بين الناس.",
+  "ولغيت مشاوير",
+  "كانت كدابة.",
+  "وقفلت بيبان كانت",
+  "متسابة.",
+  "ولا عاد بيأثر",
+  "أي تها بعاد.",
+  "أنا كده مرتاح.",
 ];
 
 export const DEFAULT_HANDLE = "hager";
@@ -202,12 +210,28 @@ const PLATE_RIM = 0.505;
 const PLATE_CX = 0.495;
 const RIM_Y = 700;
 
-export function captionsEnd(count) {
-  return FIRST_AT + Math.max(1, count | 0) * SLOT;
+function timesFor(count, times) {
+  if (times && times.length >= count) return times.slice(0, count);
+  return Array.from({ length: count }, (_, i) => FIRST_AT + i * SLOT);
 }
 
-export function durationFor(count) {
-  return Math.round((captionsEnd(count) + 4.5) * 100) / 100;
+/** [start, end] for every card – the card clears just before the next one */
+export function captionWindows(count, times) {
+  const n = Math.max(1, count | 0);
+  const at = timesFor(n, times);
+  return at.map((s, i) => {
+    const gap = i + 1 < n ? at[i + 1] - s : 1.95;
+    return [s, s + clamp(gap - 0.42, 0.8, 1.75)];
+  });
+}
+
+export function captionsEnd(count, times) {
+  const w = captionWindows(count, times);
+  return w[w.length - 1][1];
+}
+
+export function durationFor(count, times) {
+  return Math.round((captionsEnd(count, times) + 2.9) * 100) / 100;
 }
 
 export function plateTransform(t, dur = DUR) {
@@ -223,15 +247,15 @@ export function plateTransform(t, dur = DUR) {
 }
 
 /* --- caption state ------------------------------------------ */
-export function captionAt(t, captions) {
+export function captionAt(t, captions, times) {
   const list = captions && captions.length ? captions : DEFAULT_CAPTIONS;
+  const windows = captionWindows(list.length, times);
   const out = [];
   for (let i = 0; i < list.length; i++) {
-    const s = FIRST_AT + i * SLOT;
-    const end = s + OUT;
-    if (t < s || t > end) continue;
-    const inP = smooth(s, s + 0.35, t);
-    const outP = smooth(s + HOLD, end, t);
+    const [s, e] = windows[i];
+    if (t < s || t > e) continue;
+    const inP = smooth(s, s + 0.32, t);
+    const outP = smooth(e - 0.45, e, t);
     const a = inP * (1 - outP);
     if (a <= 0.002) continue;
     out.push({
@@ -267,7 +291,7 @@ export function drawFrame(ctx, t, A) {
   } = A;
   if (!plate) return;
 
-  const dur = A.dur || DUR;
+  const dur = A.dur || durationFor(captions.length, A.times);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -378,7 +402,7 @@ export function drawFrame(ctx, t, A) {
   ctx.restore();
 
   /* ---------- 8. captions ---------- */
-  const active = captionAt(t, captions);
+  const active = captionAt(t, captions, A.times);
   const CAP_Y = 612;
   for (const c of active) {
     ctx.save();
@@ -447,7 +471,7 @@ export function drawFrame(ctx, t, A) {
   }
 
   /* ---------- 10. end card ---------- */
-  const endAt = captionsEnd(captions.length) + 1.4;
+  const endAt = captionsEnd(captions.length, A.times) + 0.8;
   const endAlpha =
     smooth(endAt, endAt + 0.7, t) * (1 - smooth(dur - 0.7, dur - 0.1, t));
   if (endAlpha > 0.002) {

@@ -17,6 +17,7 @@ import {
   makeSoftSprite,
   durationFor,
   DEFAULT_CAPTIONS,
+  DEFAULT_TIMES,
   DEFAULT_HANDLE,
 } from "./coffee-scene.js";
 
@@ -63,6 +64,7 @@ const A = {
   steamSprite: makeSoftSprite(factory),
   fonts: browserFonts(),
   captions,
+  times: captions.length === DEFAULT_CAPTIONS.length ? DEFAULT_TIMES : null,
   handle,
   brand: handle.toUpperCase(),
   dur,
@@ -109,7 +111,9 @@ function syncTimeline() {
   tcur.textContent = fmt(t);
 }
 function refreshDuration() {
-  dur = durationFor(captions.length);
+  // the source edit's timings stay as long as the line count is unchanged
+  A.times = captions.length === DEFAULT_CAPTIONS.length ? DEFAULT_TIMES : null;
+  dur = durationFor(captions.length, A.times);
   A.dur = dur;
   seek.max = dur.toFixed(2);
   tdur.textContent = fmt(dur);

@@ -23,12 +23,12 @@ import {
   W,
   H,
   FPS,
-  DUR,
   drawFrame,
   makeGrain,
   makeSoftSprite,
   nodeFonts,
   durationFor,
+  DEFAULT_TIMES,
   DEFAULT_CAPTIONS,
 } from "../scene/coffee-scene.js";
 
@@ -67,9 +67,12 @@ function run(args, { stdin } = {}) {
   });
 }
 
+/* the timeline length follows the caption cues */
+const DURATION = durationFor(DEFAULT_CAPTIONS.length, DEFAULT_TIMES);
+
 /* --- ambience: filtered swell + a very quiet minor pad ------ */
 async function buildAmbience(out) {
-  const d = DUR.toFixed(2);
+  const d = DURATION.toFixed(2);
   const chains = [
     // long sea swell
     `anoisesrc=colour=brown:amplitude=0.5:duration=${d}:sample_rate=44100,` +
@@ -85,7 +88,7 @@ async function buildAmbience(out) {
     `[sea][air][pad]amix=inputs=3:normalize=0,` +
       `aecho=0.7:0.6:70|130:0.25|0.15,volume=8,` +
       `aformat=channel_layouts=stereo,alimiter=limit=0.9,` +
-      `afade=t=in:st=0:d=2.2,afade=t=out:st=${(DUR - 3).toFixed(2)}:d=3[lout]`,
+      `afade=t=in:st=0:d=2.2,afade=t=out:st=${(DURATION - 3).toFixed(2)}:d=3[lout]`,
   ];
   await run([
     "-y", "-hide_banner", "-loglevel", "error",
@@ -118,10 +121,10 @@ async function main() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
 
-  const DURATION = durationFor(DEFAULT_CAPTIONS.length);
   const assets = {
     plate, grain, steamSprite, fonts,
     captions: DEFAULT_CAPTIONS,
+    times: DEFAULT_TIMES,
     handle: "hager",
     brand: "HAGER",
     dur: DURATION,
