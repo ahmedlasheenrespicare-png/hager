@@ -17,29 +17,31 @@ export const FPS = 30;
 export const DUR = 34;
 
 /* --- change these to re-cut the clip ---------------------- */
-export const SLOT = 1.8;        // seconds per caption
-export const FIRST_AT = 0.9;    // first caption starts here
+export const SLOT = 1.62;       // seconds per caption slot
+export const FIRST_AT = 0.35;   // first caption starts here
+export const HOLD = 0.95;       // fully visible until here (in-slot)
+export const OUT = 1.35;        // faded out by here (in-slot)
 export const FADE = 0.6;        // fade from/to black at both ends
 
 export const DEFAULT_CAPTIONS = [
-  "لنا لحظة نرتاح",
-  "ولنا لحظة شقاء",
-  "ولا بشفي زعل",
+  "انا خده مرتاح",
+  "انا خده خسبان",
+  "لبعد جراح",
+  "ولك بشخص زمان",
   "دنيتي مقفولة",
   "على قدك وبس",
-  "في حَدوة وسخونة",
-  "من غير وك حبس",
-  "وقوت عتاب",
+  "في حدوة وسخوت",
+  "من غير ولك حس",
+  "وقرت عتاب",
   "ريحت الراس",
   "وخرجت خلاص",
   "من بين الناس",
   "والغيت مشاوير",
-  "طلعت شهامة",
-  "وقفت بباب",
-  "حسبي على اللي كان",
-  "لبعد جراح",
-  "وافتكرت شخص زمان",
-  "خلصت الحكاية",
+  "خانت خداية",
+  "وقفلت بيبان",
+  "خانت متسابة",
+  "ولك عاد بيأثر",
+  "ايتها بعاد",
 ];
 
 export const DEFAULT_HANDLE = "hager";
@@ -200,9 +202,12 @@ const PLATE_RIM = 0.505;
 const PLATE_CX = 0.495;
 const RIM_Y = 700;
 
+export function captionsEnd(count) {
+  return FIRST_AT + Math.max(1, count | 0) * SLOT;
+}
+
 export function durationFor(count) {
-  const n = Math.max(1, count | 0);
-  return Math.round((FIRST_AT + n * SLOT + 0.7) * 100) / 100;
+  return Math.round((captionsEnd(count) + 4.5) * 100) / 100;
 }
 
 export function plateTransform(t, dur = DUR) {
@@ -223,10 +228,10 @@ export function captionAt(t, captions) {
   const out = [];
   for (let i = 0; i < list.length; i++) {
     const s = FIRST_AT + i * SLOT;
-    const e = s + SLOT - 0.05;
-    if (t < s - 0.05 || t > e) continue;
-    const inP = smooth(s, s + 0.5, t);
-    const outP = smooth(e - 0.55, e, t);
+    const end = s + OUT;
+    if (t < s || t > end) continue;
+    const inP = smooth(s, s + 0.35, t);
+    const outP = smooth(s + HOLD, end, t);
     const a = inP * (1 - outP);
     if (a <= 0.002) continue;
     out.push({
@@ -441,7 +446,47 @@ export function drawFrame(ctx, t, A) {
     ctx.restore();
   }
 
-  /* ---------- 10. fade in / out ---------- */
+  /* ---------- 10. end card ---------- */
+  const endAt = captionsEnd(captions.length) + 1.4;
+  const endAlpha =
+    smooth(endAt, endAt + 0.7, t) * (1 - smooth(dur - 0.7, dur - 0.1, t));
+  if (endAlpha > 0.002) {
+    ctx.save();
+    ctx.globalAlpha = endAlpha;
+
+    const scrim = ctx.createRadialGradient(
+      W * 0.5, H * 0.5, H * 0.12,
+      W * 0.5, H * 0.5, H * 0.62
+    );
+    scrim.addColorStop(0, "rgba(4,12,12,0.18)");
+    scrim.addColorStop(1, "rgba(3,9,9,0.78)");
+    ctx.fillStyle = scrim;
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.5)";
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = "rgba(255,255,255,0.97)";
+    ctx.font = fonts.big;
+    drawTracked(ctx, String(brand).toUpperCase(), W / 2, H * 0.45, 12, "center");
+
+    ctx.shadowBlur = 0;
+    const lg = ctx.createLinearGradient(W / 2 - 140, 0, W / 2 + 140, 0);
+    lg.addColorStop(0, "rgba(255,255,255,0)");
+    lg.addColorStop(0.5, "rgba(255,255,255,0.4)");
+    lg.addColorStop(1, "rgba(255,255,255,0)");
+    ctx.fillStyle = lg;
+    ctx.fillRect(W / 2 - 140, H * 0.486, 280, 1);
+
+    ctx.fillStyle = "rgba(255,255,255,0.86)";
+    ctx.font = fonts.caption(24);
+    ctx.fillText("قراءة فنجان", W / 2, H * 0.515);
+    drawFlourish(ctx, W / 2, H * 0.543, 1.25, 0.8);
+    ctx.restore();
+  }
+
+  /* ---------- 11. fade in / out ---------- */
   const fadeIn = 1 - smooth(0, FADE, t);
   const fadeOut = smooth(dur - FADE, dur, t);
   const black = Math.max(fadeIn, fadeOut);
@@ -461,6 +506,7 @@ export function browserFonts() {
   return {
     caption: (px) => `800 ${px}px Cairo, "Noto Naskh Arabic", serif`,
     brand: '400 14px Cairo, Tahoma, sans-serif',
+    big: '700 44px Cairo, Tahoma, sans-serif',
     wordmark: '700 21px Cairo, Tahoma, sans-serif',
     handle: '400 15px Cairo, Tahoma, sans-serif',
   };
@@ -473,6 +519,7 @@ export function nodeFonts(families = {}) {
   return {
     caption: (px) => `${px}px ${cap}`,
     brand: `14px ${ui}`,
+    big: `44px ${uiBold}`,
     wordmark: `21px ${uiBold}`,
     handle: `15px ${ui}`,
   };

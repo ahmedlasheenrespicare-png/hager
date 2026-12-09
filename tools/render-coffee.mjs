@@ -28,6 +28,7 @@ import {
   makeGrain,
   makeSoftSprite,
   nodeFonts,
+  durationFor,
   DEFAULT_CAPTIONS,
 } from "../scene/coffee-scene.js";
 
@@ -117,11 +118,13 @@ async function main() {
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
 
+  const DURATION = durationFor(DEFAULT_CAPTIONS.length);
   const assets = {
     plate, grain, steamSprite, fonts,
     captions: DEFAULT_CAPTIONS,
     handle: "hager",
     brand: "HAGER",
+    dur: DURATION,
   };
 
   if (STILLS) {
@@ -150,7 +153,7 @@ async function main() {
     return;
   }
 
-  const frames = Math.round(DUR * FPS);
+  const frames = Math.round(DURATION * FPS);
   const args = [
     "-y", "-hide_banner", "-loglevel", "error",
     "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
@@ -160,11 +163,11 @@ async function main() {
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "128k",
     "-movflags", "+faststart",
-    "-t", String(DUR), "-shortest",
+    "-t", String(DURATION), "-shortest",
     OUT,
   ];
 
-  console.log(`· rendering ${frames} frames → ${path.relative(ROOT, OUT)}`);
+  console.log(`· rendering ${frames} frames (${DURATION}s) → ${path.relative(ROOT, OUT)}`);
   const started = Date.now();
 
   await run(args, {

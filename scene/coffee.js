@@ -28,7 +28,7 @@ const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
 
 /* ---------- persisted state ---------- */
-const LS_CAPS = "coffee:captions";
+const LS_CAPS = "coffee:captions:v2";
 const LS_HANDLE = "coffee:handle";
 
 function loadCaptions() {
