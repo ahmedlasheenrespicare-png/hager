@@ -16,8 +16,14 @@ export const FPS = 30;
 
 /* the wall's own ink + a cream that reads the same on camera */
 export const INK = "#EFBA98";
-export const CAP_Y = 0.145;     // centre line of the caption band (× H)
-export const CAP_MAXW = 0.86;   // widest a line may get (× W)
+/* The painted block that was on the wall (left of the man) is the
+   caption panel: the words are laid out where the kufi used to be,
+   large, left-aligned, up to three lines — one painted block per cue. */
+export const CAP_X = 0.045;     // left edge of the panel (× W)
+export const CAP_W = 0.375;     // widest a line may get (× W)
+export const CAP_Y = 0.36;      // centre line of the block (× H)
+export const CAP_MAX = 132;     // base type size (auto-shrinks to fit)
+export const CAP_LINES = 3;     // max lines per cue
 export const FADE_IN = 0.12;
 export const FADE_OUT = 0.14;
 
@@ -81,31 +87,7 @@ export function drawFrame(ctx, t, A) {
   }
 
   const cue = cueAt(t, cues);
-  if (cue) {
-    let size = 110;
-    ctx.font = fonts.caption(size);
-    let w = ctx.measureText(cue.text).width;
-    const maxW = W * CAP_MAXW;
-    if (w > maxW) {
-      size = Math.max(46, Math.floor((size * maxW) / w));
-      ctx.font = fonts.caption(size);
-      w = ctx.measureText(cue.text).width;
-    }
-
-    ctx.save();
-    ctx.globalAlpha = cue.alpha;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.direction = "ltr";
-    ctx.fillStyle = INK;
-    // painted, slightly uneven edge
-    ctx.fillText(cue.text, W / 2, H * CAP_Y);
-    ctx.globalAlpha = cue.alpha * 0.55;
-    ctx.fillText(cue.text, W / 2 + 1.4, H * CAP_Y - 1.1);
-    ctx.globalAlpha = cue.alpha * 0.4;
-    ctx.fillText(cue.text, W / 2 - 1.2, H * CAP_Y + 1.3);
-    ctx.restore();
-  }
+  if (cue) drawCaption(ctx, cue, fonts);
 
   // gentle fade in / out of the whole clip
   const fade =
@@ -117,6 +99,61 @@ export function drawFrame(ctx, t, A) {
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
+  ctx.restore();
+}
+
+/* --- caption ------------------------------------------------ */
+/** greedy word wrap at `maxW` with the font that is already set */
+function wrapWords(ctx, text, maxW) {
+  const lines = [];
+  let cur = "";
+  for (const word of text.split(/\s+/)) {
+    const next = cur ? cur + " " + word : word;
+    if (!cur || ctx.measureText(next).width <= maxW) cur = next;
+    else {
+      lines.push(cur);
+      cur = word;
+    }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
+/** biggest type size (≤ CAP_MAX) that fits the cue in CAP_LINES lines */
+function fitLines(ctx, text, fonts) {
+  const maxW = W * CAP_W;
+  for (let size = CAP_MAX; size >= 44; size -= 2) {
+    ctx.font = fonts.caption(size);
+    const lines = wrapWords(ctx, text, maxW);
+    if (lines.length <= CAP_LINES && lines.every((l) => ctx.measureText(l).width <= maxW))
+      return { size, lines };
+  }
+  ctx.font = fonts.caption(44);
+  return { size: 44, lines: wrapWords(ctx, text, maxW) };
+}
+
+/** one cue, painted on the wall like the lettering it replaces */
+export function drawCaption(ctx, cue, fonts) {
+  const { size, lines } = fitLines(ctx, cue.text, fonts);
+  const lh = size * 1.26;
+  const top = H * CAP_Y - (lines.length * lh) / 2;
+  const x = W * CAP_X;
+
+  ctx.save();
+  ctx.textAlign = "left";
+  ctx.textBaseline = "middle";
+  ctx.direction = "ltr";
+  ctx.fillStyle = INK;
+  lines.forEach((line, i) => {
+    const y = top + lh * i + lh / 2;
+    ctx.globalAlpha = cue.alpha;
+    ctx.fillText(line, x, y);
+    // uneven, hand-painted edge
+    ctx.globalAlpha = cue.alpha * 0.55;
+    ctx.fillText(line, x + 1.4, y - 1.1);
+    ctx.globalAlpha = cue.alpha * 0.4;
+    ctx.fillText(line, x - 1.2, y + 1.3);
+  });
   ctx.restore();
 }
 
