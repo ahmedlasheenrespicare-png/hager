@@ -52,6 +52,7 @@ const POSTER = path.resolve(ROOT, "scene/assets/coffee-poster.jpg");
 function registerFonts() {
   const dir = path.join(ROOT, "scene/assets/fonts");
   GlobalFonts.registerFromPath(path.join(dir, "cairo-arabic-800-normal.woff2"), "Cairo800");
+  GlobalFonts.registerFromPath(path.join(dir, "brush-arabic-400.woff2"), "Brush");
   GlobalFonts.registerFromPath(path.join(dir, "cairo-latin-400-normal.woff2"), "CairoUi");
   GlobalFonts.registerFromPath(path.join(dir, "cairo-latin-700-normal.woff2"), "CairoUiBold");
 }

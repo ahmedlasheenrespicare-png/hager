@@ -387,9 +387,9 @@ async function boot() {
   // make sure the Arabic display face is rasterised before frame 0
   try {
     await Promise.all([
+      document.fonts.load("400 96px Brush", "أنا كده كسبان."),
       document.fonts.load('800 52px Cairo', "على قدك وبس"),
-      document.fonts.load("400 14px Cairo", "HAGER"),
-      document.fonts.load("700 21px Cairo", "TikTok"),
+      document.fonts.load("400 14px Cairo", "قراءة فنجان"),
     ]);
     await document.fonts.ready;
   } catch {}

@@ -261,6 +261,67 @@ function drawPlate(ctx, plate, p, pulse, t, scratch) {
   }
 }
 
+/* --- hand-painted caption text ------------------------------ */
+/* The reference clip writes its lines like a dry brush on glass:
+   big, slightly tilted, ragged edges. We draw the line into the
+   scratch canvas, erode it with coarse noise and drop it back in,
+   which gives the same painted, uneven look.                     */
+function drawBrushCaption(ctx, text, index, px, y, alpha, scratch, grain, t, fonts) {
+  const boxH = 340;
+  const boxW = W;
+  const sctx = scratch.getContext("2d");
+  const cx = scratch.width / 2;
+  const cy = scratch.height / 2;
+
+  sctx.setTransform(1, 0, 0, 1, 0, 0);
+  sctx.globalCompositeOperation = "source-over";
+  sctx.globalAlpha = 1;
+  sctx.clearRect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
+
+  sctx.save();
+  sctx.beginPath();
+  sctx.rect(cx - boxW / 2, cy - boxH / 2, boxW, boxH);
+  sctx.clip();
+  sctx.translate(cx, cy);
+  const tilt = (((index * 37) % 11) / 10 - 0.5) * 3.4; // ±1.7°
+  sctx.rotate((tilt * Math.PI) / 180);
+  sctx.direction = "rtl";
+  sctx.textAlign = "center";
+  sctx.textBaseline = "middle";
+  sctx.fillStyle = "#ffffff";
+  sctx.strokeStyle = "#ffffff";
+  sctx.lineJoin = "round";
+  sctx.lineCap = "round";
+  sctx.font = fonts.brush(px);
+  sctx.lineWidth = Math.max(2.5, px * 0.06);
+  sctx.strokeText(text, 0, 0);
+  // a couple of micro-offsets thicken the edges like a loaded brush
+  sctx.fillText(text, 0, 0);
+  sctx.fillText(text, 0.9, -0.7);
+  sctx.fillText(text, -0.8, 0.8);
+
+  // dry-brush erosion
+  if (grain) {
+    sctx.globalCompositeOperation = "destination-out";
+    sctx.globalAlpha = 0.19;
+    const ox = -((t * 110 + index * 137) % 700);
+    const oy = -((t * 83 + index * 91) % 900);
+    sctx.drawImage(grain, ox, oy, grain.width * 2.2, grain.height * 2.2);
+  }
+  sctx.restore();
+
+  sctx.globalCompositeOperation = "source-over";
+  sctx.globalAlpha = 1;
+
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = "rgba(0,0,0,0.55)";
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.drawImage(scratch, cx - boxW / 2, cy - boxH / 2, boxW, boxH, 0, y - boxH / 2, boxW, boxH);
+  ctx.restore();
+}
+
 /* --- the photo transform ------------------------------------ */
 /* Measured on scene/assets/coffee-plate.jpg (the night shot):
    the chest / phone line sits at 58.5% of the photo height and
@@ -471,51 +532,44 @@ export function drawFrame(ctx, t, A) {
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
 
-  /* ---------- 8. captions ---------- */
+  /* ---------- 8. captions (painted) ---------- */
   const active = captionAt(t, captions, A.times);
   const CAP_Y = 612;
-  for (const c of active) {
+
+  // soft pool of shade behind the words so they always read as white
+  if (active.length) {
+    const a0 = active.reduce((m, c) => Math.max(m, c.alpha), 0);
+    const shade = ctx.createRadialGradient(W / 2, CAP_Y, 30, W / 2, CAP_Y, 380);
+    shade.addColorStop(0, `rgba(3,9,9,${(0.46 * a0).toFixed(3)})`);
+    shade.addColorStop(0.55, `rgba(3,9,9,${(0.24 * a0).toFixed(3)})`);
+    shade.addColorStop(1, "rgba(3,9,9,0)");
     ctx.save();
-    ctx.globalAlpha = c.alpha;
-    if (c.blur > 0.2) ctx.filter = `blur(${c.blur.toFixed(2)}px)`;
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "rgba(255,255,255,0.97)";
-
-    // fit long lines
-    let size = 52;
-    ctx.font = fonts.caption(size);
-    let w = ctx.measureText(c.text).width;
-    if (w > 560) {
-      size = Math.max(34, Math.floor((size * 560) / w));
-      ctx.font = fonts.caption(size);
-      w = ctx.measureText(c.text).width;
-    }
-
-    ctx.translate(W / 2, CAP_Y + c.dy);
-    ctx.scale(c.scale, c.scale);
-    ctx.translate(-W / 2, -CAP_Y);
-
-    ctx.shadowColor = "rgba(0,0,0,0.55)";
-    ctx.shadowBlur = 13;
-    ctx.shadowOffsetY = 3;
-    ctx.fillText(c.text, W / 2, CAP_Y);
-    ctx.shadowColor = "transparent";
-    ctx.shadowBlur = 0;
-    ctx.shadowOffsetY = 0;
-
-    /* hairline + flourish under the caption */
-    const bAlpha = clamp(c.alpha * 1.15, 0, 1);
-    ctx.globalAlpha = bAlpha;
-
-    const lineGrad = ctx.createLinearGradient(W / 2 - 150, 0, W / 2 + 150, 0);
-    lineGrad.addColorStop(0, "rgba(255,255,255,0)");
-    lineGrad.addColorStop(0.5, `rgba(255,255,255,${(0.34 * bAlpha).toFixed(3)})`);
-    lineGrad.addColorStop(1, "rgba(255,255,255,0)");
-    ctx.fillStyle = lineGrad;
-    ctx.fillRect(W / 2 - 150, CAP_Y + 40, 300, 1);
-    drawFlourish(ctx, W / 2, CAP_Y + 54, 1.15, bAlpha * 0.85);
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, CAP_Y - 380, W, 760);
     ctx.restore();
+  }
+
+  for (const c of active) {
+    // fit the line to the frame width
+    let size = 96;
+    ctx.font = fonts.brush(size);
+    const w = ctx.measureText(c.text).width;
+    if (w > 620) size = Math.max(40, (size * 620) / w);
+
+    if (scratch) {
+      drawBrushCaption(ctx, c.text, c.index, size * c.scale, CAP_Y + c.dy, c.alpha, scratch, grain, t, fonts);
+    } else {
+      ctx.save();
+      ctx.globalAlpha = c.alpha;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = "rgba(255,255,255,0.97)";
+      ctx.font = fonts.brush(size);
+      ctx.shadowColor = "rgba(0,0,0,0.55)";
+      ctx.shadowBlur = 14;
+      ctx.fillText(c.text, W / 2, CAP_Y + c.dy);
+      ctx.restore();
+    }
   }
 
   /* ---------- 10. end card ---------- */
@@ -549,7 +603,7 @@ export function drawFrame(ctx, t, A) {
     ctx.shadowColor = "rgba(0,0,0,0.7)";
     ctx.shadowBlur = 22;
     ctx.fillStyle = "rgba(255,255,255,0.97)";
-    ctx.font = fonts.big;
+    ctx.font = fonts.brush(54);
     ctx.fillText("قراءة فنجان", W / 2, H * 0.474);
 
     ctx.shadowBlur = 0;
@@ -576,6 +630,7 @@ export function drawFrame(ctx, t, A) {
 export function browserFonts() {
   return {
     caption: (px) => `800 ${px}px Cairo, "Noto Naskh Arabic", serif`,
+    brush: (px) => `400 ${px}px Brush, Cairo, serif`,
     big: '700 44px Cairo, Tahoma, sans-serif',
   };
 }
@@ -586,6 +641,7 @@ export function nodeFonts(families = {}) {
   const uiBold = families.uiBold || "CairoUiBold";
   return {
     caption: (px) => `${px}px ${cap}`,
+    brush: (px) => `400 ${px}px ${families.brush || "Brush"}`,
     big: `44px ${uiBold}`,
   };
 }
