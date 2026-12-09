@@ -42,6 +42,19 @@ npm run build    # بناء اللوحة (ملف واحد) إلى dist/
 - **المخرجات:** `scene/assets/coffee-fortune.mp4` (٣٥ ثانية، ٣٠ إطار/ث،
   بالصوت الأصلي)، `coffee-audio.m4a`، `coffee-poster.jpg`، والخلفية `coffee-plate.jpg`.
 
+### الإيقاع (الضربات)
+
+الفيديو بيهتز ويعمل فلاش خفيف على ضربات الأغنية نفسها. الضربات مستخرجة من التراك
+بأداة `tools/detect-beats.mjs` (تحليل spectral flux) ومحفوظة في `scene/coffee-beats.js`:
+
+```bash
+npm run beats                                  # يعيد توليد scene/coffee-beats.js
+node tools/detect-beats.mjs --gain 1.4         # حساسية أعلى = ضربات أكتر
+```
+
+قوة التأثير في `scene/coffee-scene.js`: `BEAT_JOLT` (بكسل الهزة)، `BEAT_ZOOM`،
+`BEAT_FLASH`. لو غيّرت الصوت، شغّل `npm run beats` قبل الرندر.
+
 ### إعادة التصدير
 
 ```bash

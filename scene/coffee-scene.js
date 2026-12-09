@@ -11,6 +11,8 @@
    and a `newCanvas(w, h)` factory.
    ============================================================ */
 
+import { BEATS } from "./coffee-beats.js";
+
 export const W = 720;
 export const H = 1280;
 export const FPS = 30;
@@ -167,6 +169,33 @@ function drawFlourish(ctx, x, y, s, alpha) {
   ctx.restore();
 }
 
+/* --- beat sync ---------------------------------------------- */
+/* The reference edit punches the frame on every strong beat: a short
+   vertical jolt (+ ~0.1s decay) and a light flash that fades with it.
+   BEATS comes from tools/detect-beats.mjs, so it always follows the
+   soundtrack that is muxed into the MP4.                            */
+export const BEAT_JOLT = 26;      // px of downward jolt at full strength
+export const BEAT_ZOOM = 0.014;   // extra scale at full strength
+export const BEAT_FLASH = 0.07;   // additive white veil at full strength
+const BEAT_TAU = 0.095;           // decay constant (s)
+
+/** 0..1 impulse envelope for time `t` (attack 20ms, exp decay) */
+export function beatPulse(t, beats = BEATS) {
+  let v = 0;
+  for (let i = 0; i < beats.length; i++) {
+    const b = beats[i];
+    const dt = t - b.t;
+    if (dt < -0.02) break;          // beats are sorted → nothing left to add
+    if (dt > 0.42) continue;
+    if (dt < 0) continue;
+    const attack = dt < 0.02 ? dt / 0.02 : 1;
+    const e = attack * Math.exp(-dt / BEAT_TAU);
+    const add = e * (0.45 + 0.55 * b.s);
+    if (add > v) v = add;
+  }
+  return v;
+}
+
 /* --- the photo transform ------------------------------------ */
 /* Measured on scene/assets/coffee-plate.jpg (the night shot):
    the chest / phone line sits at 58.5% of the photo height and
@@ -201,11 +230,12 @@ export function durationFor(count, times) {
   return Math.round((captionsEnd(count, times) + 2.9) * 100) / 100;
 }
 
-export function plateTransform(t, dur = DUR) {
+export function plateTransform(t, dur = DUR, pulse = 0) {
   const p = clamp(t / dur, 0, 1);
-  const zoom = 1.1 * (1 + 0.04 * smooth(0, 1, p));
+  const zoom = 1.1 * (1 + 0.04 * smooth(0, 1, p)) * (1 + BEAT_ZOOM * pulse);
   const swayX = 2.6 * Math.sin(t * 0.55) + 1.1 * Math.sin(t * 1.7 + 1.3);
-  const swayY = 2.0 * Math.sin(t * 0.42 + 0.7) + 0.9 * Math.sin(t * 1.3 + 2.1);
+  const swayY =
+    2.0 * Math.sin(t * 0.42 + 0.7) + 0.9 * Math.sin(t * 1.3 + 2.1) + BEAT_JOLT * pulse;
   const w = 768 * zoom;
   const h = 1376 * zoom;
   const x = W * 0.5 - PLATE_CX * w + swayX;
@@ -258,6 +288,7 @@ export function drawFrame(ctx, t, A) {
   if (!plate) return;
 
   const dur = A.dur || durationFor(captions.length, A.times);
+  const beat = A.beatGain === 0 ? 0 : beatPulse(t, A.beats) * (A.beatGain ?? 1);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -265,7 +296,7 @@ export function drawFrame(ctx, t, A) {
   ctx.fillRect(0, 0, W, H);
 
   /* ---------- 1. photo plate ---------- */
-  const p = plateTransform(t, dur);
+  const p = plateTransform(t, dur, beat);
   ctx.drawImage(plate, p.x, p.y, p.w, p.h);
 
   /* ---------- 2. warm horizon glow ---------- */
@@ -324,6 +355,15 @@ export function drawFrame(ctx, t, A) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, H * 0.34);
   ctx.restore();
+
+  /* ---------- 4b. beat flash ---------- */
+  if (beat > 0.003) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    ctx.fillStyle = `rgba(255,236,210,${(BEAT_FLASH * beat).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
 
   /* ---------- 5. steam (over the grade) ---------- */
   if (showSteam && steamSprite) {
