@@ -4,17 +4,19 @@
    ------------------------------------------------------------
    Renders the exact same Canvas2D scene the browser draws, frame
    by frame, and pipes raw pixels straight into ffmpeg together
-   with a synthesised seaside ambience.
+   with a soundtrack: the source clip's own audio
+   (scene/assets/coffee-audio.m4a) when present, otherwise a
+   synthesised seaside ambience.
 
    Usage:
-     npm run render:coffee                  # full 34s MP4
+     npm run render:coffee                  # full 35s MP4
      node tools/render-coffee.mjs --stills 2,9.4,20   # QA stills
 
    Needs ffmpeg on PATH (or FFMPEG=/path/to/ffmpeg).
    ============================================================ */
 
 import { spawn } from "node:child_process";
-import { mkdir, writeFile, rename } from "node:fs/promises";
+import { mkdir, writeFile, rename, access } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
@@ -69,6 +71,22 @@ function run(args, { stdin } = {}) {
 
 /* the timeline length follows the caption cues */
 const DURATION = durationFor(DEFAULT_CAPTIONS.length, DEFAULT_TIMES);
+
+/* --- soundtrack: source clip audio, else synth ambience ----- */
+const SOURCE_AUDIO = path.join(ROOT, "scene/assets/coffee-audio.m4a");
+const AMBIENCE = path.join(ROOT, "scene/assets/coffee-ambience.m4a");
+
+async function resolveAudio() {
+  try {
+    await access(SOURCE_AUDIO);
+    console.log("· audio: source clip soundtrack");
+    return SOURCE_AUDIO;
+  } catch {
+    console.log("· audio: synthesised ambience");
+    await buildAmbience(AMBIENCE);
+    return AMBIENCE;
+  }
+}
 
 /* --- ambience: filtered swell + a very quiet minor pad ------ */
 async function buildAmbience(out) {
@@ -138,17 +156,16 @@ async function main() {
 
   const assetsDir = path.dirname(OUT);
   await mkdir(assetsDir, { recursive: true });
-  const ambience = path.join(ROOT, "scene/assets/coffee-ambience.m4a");
-  console.log("· ambience…");
-  await buildAmbience(ambience);
+  const audio = await resolveAudio();
 
   if (AUDIO_ONLY) {
     const tmp = OUT.replace(/\.mp4$/, ".tmp.mp4");
     await run([
       "-y", "-hide_banner", "-loglevel", "error",
-      "-i", OUT, "-i", ambience,
+      "-i", OUT, "-i", audio,
       "-map", "0:v:0", "-map", "1:a:0",
       "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+      "-af", `atrim=0:${DURATION},afade=t=in:st=0:d=0.35,afade=t=out:st=${(DURATION - 0.7).toFixed(2)}:d=0.7`,
       "-movflags", "+faststart", "-shortest", tmp,
     ]);
     await rename(tmp, OUT);
@@ -160,11 +177,12 @@ async function main() {
   const args = [
     "-y", "-hide_banner", "-loglevel", "error",
     "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
-    "-i", ambience,
+    "-i", audio,
     "-map", "0:v:0", "-map", "1:a:0",
     "-c:v", "libx264", "-preset", "slow", "-crf", "20",
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "128k",
+    "-af", `atrim=0:${DURATION},afade=t=in:st=0:d=0.35,afade=t=out:st=${(DURATION - 0.7).toFixed(2)}:d=0.7`,
     "-movflags", "+faststart",
     "-t", String(DURATION), "-shortest",
     OUT,
@@ -203,7 +221,7 @@ async function main() {
   const s = ((Date.now() - started) / 1000).toFixed(1);
   console.log(`\n✓ done in ${s}s → ${path.relative(ROOT, OUT)}`);
   console.log(`✓ poster → ${path.relative(ROOT, POSTER)}`);
-  console.log(`✓ ambience → ${path.relative(ROOT, ambience)}`);
+  console.log(`✓ audio (${path.basename(audio)}) → ${path.relative(ROOT, OUT)}`);
 }
 
 main().catch((e) => {

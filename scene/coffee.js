@@ -125,6 +125,10 @@ function refreshDuration() {
 const playBtn = $("playBtn");
 function setPlaying(v) {
   playing = v;
+  if (soundOn) {
+    if (v) amb.play().catch(() => {});
+    else amb.pause();
+  }
   playBtn.setAttribute("aria-pressed", String(v));
   playBtn.textContent = v ? "⏸ إيقاف مؤقت" : "▶ تشغيل";
 }
@@ -145,6 +149,7 @@ seek.addEventListener("input", () => {
   t = Number(seek.value) || 0;
   if (!started) startPlayback();
   syncTimeline();
+  if (soundOn) restartAudio();
 });
 
 window.addEventListener("keydown", (e) => {
@@ -182,10 +187,12 @@ async function ensureAudio() {
   }
 }
 
+// keep the soundtrack locked to the timeline position
 function restartAudio() {
   try {
-    amb.currentTime = 0;
-    amb.volume = 0.55;
+    amb.volume = 0.9;
+    const end = Number.isFinite(amb.duration) && amb.duration > 0.2 ? amb.duration - 0.05 : 0;
+    amb.currentTime = end ? Math.min(t, end) : 0;
     amb.play().catch(() => {});
   } catch {}
 }
