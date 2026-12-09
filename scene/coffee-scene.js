@@ -201,12 +201,13 @@ function drawNoteMark(ctx, x, y, size, alpha) {
   ctx.restore();
 }
 
-/* --- the plate (photo) transform ---------------------------- */
-/* Measured on scene/assets/coffee-plate.jpg: the glass rim sits
-   at 50.5% of the plate height, its foot at 83.9%, its centre at
-   49.5% of the width. We pin the rim so captions stay put while
-   a slow push-in + handheld drift does the rest.                 */
-const PLATE_RIM = 0.505;
+/* --- the photo transform ------------------------------------ */
+/* Measured on scene/assets/coffee-plate.jpg (the night shot):
+   the chest / phone line sits at 58.5% of the photo height and
+   the body centre at 49.5% of its width. We pin that line at
+   RIM_Y = 700 so the captions always land on the dark hoodie,
+   while a slow push-in + handheld drift does the rest.           */
+const PLATE_RIM = 0.585;
 const PLATE_CX = 0.495;
 const RIM_Y = 700;
 

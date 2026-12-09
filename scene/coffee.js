@@ -68,7 +68,7 @@ const A = {
   handle,
   brand: handle.toUpperCase(),
   dur,
-  showSteam: true,
+  showSteam: false, // no cup in the night photo
   showGrain: true,
   showWatermark: true,
 };

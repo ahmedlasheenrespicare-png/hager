@@ -146,6 +146,8 @@ async function main() {
     handle: "hager",
     brand: "HAGER",
     dur: DURATION,
+    // no cup in this photo → no steam
+    showSteam: false,
   };
 
   if (STILLS) {
