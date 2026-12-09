@@ -18,7 +18,6 @@ import {
   durationFor,
   DEFAULT_CAPTIONS,
   DEFAULT_TIMES,
-  DEFAULT_HANDLE,
 } from "./coffee-scene.js";
 
 const params = new URLSearchParams(location.search);
@@ -30,7 +29,6 @@ const $ = (id) => document.getElementById(id);
 
 /* ---------- persisted state ---------- */
 const LS_CAPS = "coffee:captions:v2";
-const LS_HANDLE = "coffee:handle";
 
 function loadCaptions() {
   try {
@@ -43,16 +41,7 @@ function loadCaptions() {
   } catch {}
   return [...DEFAULT_CAPTIONS];
 }
-function loadHandle() {
-  try {
-    return (localStorage.getItem(LS_HANDLE) || DEFAULT_HANDLE).slice(0, 24);
-  } catch {
-    return DEFAULT_HANDLE;
-  }
-}
-
 let captions = loadCaptions();
-let handle = loadHandle();
 let dur = durationFor(captions.length);
 
 const factory = (w, h) =>
@@ -62,11 +51,10 @@ const A = {
   plate: null,
   grain: makeGrain(factory),
   steamSprite: makeSoftSprite(factory),
+  scratch: factory(900, 1600),
   fonts: browserFonts(),
   captions,
   times: captions.length === DEFAULT_CAPTIONS.length ? DEFAULT_TIMES : null,
-  handle,
-  brand: handle.toUpperCase(),
   dur,
   showSteam: false, // no cup in the night photo
   showGrain: true,
@@ -213,7 +201,6 @@ soundBtn.addEventListener("click", async () => {
 const panel = $("panel");
 const editBtn = $("editBtn");
 const capsInput = $("captionsInput");
-const handleInput = $("handleInput");
 
 editBtn.addEventListener("click", () => {
   const open = panel.hasAttribute("hidden");
@@ -221,7 +208,6 @@ editBtn.addEventListener("click", () => {
   editBtn.setAttribute("aria-pressed", String(open));
   if (open) {
     capsInput.value = captions.join("\n");
-    handleInput.value = handle;
     capsInput.focus();
   }
 });
@@ -243,15 +229,6 @@ capsInput.addEventListener("input", () => {
       localStorage.setItem(LS_CAPS, JSON.stringify(captions));
     } catch {}
   }, 220);
-});
-
-handleInput.addEventListener("input", () => {
-  handle = handleInput.value.trim().replace(/^@+/, "").slice(0, 24) || DEFAULT_HANDLE;
-  A.handle = handle;
-  A.brand = handle.toUpperCase();
-  try {
-    localStorage.setItem(LS_HANDLE, handle);
-  } catch {}
 });
 
 $("resetBtn").addEventListener("click", () => {

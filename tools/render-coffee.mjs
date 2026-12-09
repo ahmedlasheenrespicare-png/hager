@@ -138,13 +138,12 @@ async function main() {
 
   const canvas = createCanvas(W, H);
   const ctx = canvas.getContext("2d");
+  const scratch = createCanvas(900, 1600);
 
   const assets = {
-    plate, grain, steamSprite, fonts,
+    plate, grain, steamSprite, scratch, fonts,
     captions: DEFAULT_CAPTIONS,
     times: DEFAULT_TIMES,
-    handle: "hager",
-    brand: "HAGER",
     dur: DURATION,
     // no cup in this photo → no steam
     showSteam: false,

@@ -196,6 +196,71 @@ export function beatPulse(t, beats = BEATS) {
   return v;
 }
 
+/* --- beat fx drawn on the photo ----------------------------- */
+const rnd = (n) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/* ghost trail + glitch slices + chromatic split, all driven by the
+   same beat envelope as the jolt. `scratch` is an optional offscreen
+   canvas the caller provides for the RGB split.                     */
+function drawPlate(ctx, plate, p, pulse, t, scratch) {
+  // 1. ghost trail (motion smear behind the frame)
+  if (pulse > 0.05) {
+    ctx.save();
+    for (let k = 2; k >= 1; k--) {
+      ctx.globalAlpha = 0.18 * pulse * (1 - (k - 1) * 0.4);
+      ctx.drawImage(plate, p.x, p.y - BEAT_JOLT * 0.14 * k * pulse, p.w, p.h);
+    }
+    ctx.restore();
+  }
+
+  ctx.drawImage(plate, p.x, p.y, p.w, p.h);
+
+  // 2. glitch slices (two horizontal bands kicked sideways)
+  if (pulse > 0.16) {
+    const seed = Math.floor(t * 24);
+    const sy = plate.height / p.h;
+    for (let i = 0; i < 2; i++) {
+      const bandH = 10 + rnd(seed + i * 7) * 22;
+      const bandY = p.y + 40 + rnd(seed + i * 13 + 3) * (p.h - bandH - 120);
+      const dx = (rnd(seed + i * 5 + 9) - 0.5) * 84 * pulse;
+      const srcY = (bandY - p.y) * sy;
+      const srcH = bandH * sy;
+      if (srcY < 0 || srcY + srcH > plate.height) continue;
+      ctx.save();
+      ctx.globalAlpha = 0.75 + 0.25 * pulse;
+      ctx.drawImage(plate, 0, srcY, plate.width, srcH, p.x + dx, bandY, p.w, bandH);
+      ctx.restore();
+    }
+  }
+
+  // 3. chromatic split (red / cyan fringes)
+  if (pulse > 0.1 && scratch) {
+    const off = 3 + 9 * pulse;
+    const sctx = scratch.getContext("2d");
+    const put = (tint, dx) => {
+      sctx.setTransform(1, 0, 0, 1, 0, 0);
+      sctx.globalCompositeOperation = "source-over";
+      sctx.globalAlpha = 1;
+      sctx.clearRect(0, 0, scratch.width, scratch.height);
+      sctx.drawImage(plate, 0, 0, scratch.width, scratch.height);
+      sctx.globalCompositeOperation = "multiply";
+      sctx.fillStyle = tint;
+      sctx.fillRect(0, 0, scratch.width, scratch.height);
+      sctx.globalCompositeOperation = "source-over";
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = clamp(0.55 * pulse, 0, 0.55);
+      ctx.drawImage(scratch, p.x + dx, p.y, p.w, p.h);
+      ctx.restore();
+    };
+    put("#ff3b30", -off);
+    put("#00e5ff", off);
+  }
+}
+
 /* --- the photo transform ------------------------------------ */
 /* Measured on scene/assets/coffee-plate.jpg (the night shot):
    the chest / phone line sits at 58.5% of the photo height and
@@ -280,10 +345,9 @@ export function drawFrame(ctx, t, A) {
     steamSprite,
     fonts,
     captions = DEFAULT_CAPTIONS,
-    handle = DEFAULT_HANDLE,
-    brand = "HAGER",
     showSteam = true,
     showGrain = true,
+    scratch = null,
   } = A;
   if (!plate) return;
 
@@ -297,7 +361,7 @@ export function drawFrame(ctx, t, A) {
 
   /* ---------- 1. photo plate ---------- */
   const p = plateTransform(t, dur, beat);
-  ctx.drawImage(plate, p.x, p.y, p.w, p.h);
+  drawPlate(ctx, plate, p, beat, t, scratch);
 
   /* ---------- 2. warm horizon glow ---------- */
   const glow = ctx.createRadialGradient(W * 0.62, H * 0.335, 10, W * 0.62, H * 0.335, W * 0.55);
@@ -440,21 +504,17 @@ export function drawFrame(ctx, t, A) {
     ctx.shadowBlur = 0;
     ctx.shadowOffsetY = 0;
 
-    /* brand line + flourish under the caption */
+    /* hairline + flourish under the caption */
     const bAlpha = clamp(c.alpha * 1.15, 0, 1);
     ctx.globalAlpha = bAlpha;
-    ctx.fillStyle = "rgba(240,246,242,0.92)";
-    ctx.font = fonts.brand;
-    ctx.textBaseline = "middle";
-    drawTracked(ctx, String(brand).toUpperCase(), W / 2, CAP_Y + 44, 10.5, "center");
 
-    const lineGrad = ctx.createLinearGradient(W / 2 - 170, 0, W / 2 + 170, 0);
+    const lineGrad = ctx.createLinearGradient(W / 2 - 150, 0, W / 2 + 150, 0);
     lineGrad.addColorStop(0, "rgba(255,255,255,0)");
     lineGrad.addColorStop(0.5, `rgba(255,255,255,${(0.34 * bAlpha).toFixed(3)})`);
     lineGrad.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = lineGrad;
-    ctx.fillRect(W / 2 - 170, CAP_Y + 58, 340, 1);
-    drawFlourish(ctx, W / 2, CAP_Y + 70, 1.15, bAlpha * 0.85);
+    ctx.fillRect(W / 2 - 150, CAP_Y + 40, 300, 1);
+    drawFlourish(ctx, W / 2, CAP_Y + 54, 1.15, bAlpha * 0.85);
     ctx.restore();
   }
 
@@ -470,31 +530,30 @@ export function drawFrame(ctx, t, A) {
       W * 0.5, H * 0.5, H * 0.12,
       W * 0.5, H * 0.5, H * 0.62
     );
-    scrim.addColorStop(0, "rgba(4,12,12,0.18)");
+    scrim.addColorStop(0, "rgba(4,12,12,0.34)");
     scrim.addColorStop(1, "rgba(3,9,9,0.78)");
     ctx.fillStyle = scrim;
     ctx.fillRect(0, 0, W, H);
 
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.shadowColor = "rgba(0,0,0,0.5)";
-    ctx.shadowBlur = 16;
-    ctx.fillStyle = "rgba(255,255,255,0.97)";
-    ctx.font = fonts.big;
-    drawTracked(ctx, String(brand).toUpperCase(), W / 2, H * 0.45, 12, "center");
-
-    ctx.shadowBlur = 0;
+    // hairline above the title
     const lg = ctx.createLinearGradient(W / 2 - 140, 0, W / 2 + 140, 0);
     lg.addColorStop(0, "rgba(255,255,255,0)");
-    lg.addColorStop(0.5, "rgba(255,255,255,0.4)");
+    lg.addColorStop(0.5, "rgba(255,255,255,0.45)");
     lg.addColorStop(1, "rgba(255,255,255,0)");
     ctx.fillStyle = lg;
-    ctx.fillRect(W / 2 - 140, H * 0.486, 280, 1);
+    ctx.fillRect(W / 2 - 140, H * 0.437, 280, 1);
 
-    ctx.fillStyle = "rgba(255,255,255,0.86)";
-    ctx.font = fonts.caption(24);
-    ctx.fillText("قراءة فنجان", W / 2, H * 0.515);
-    drawFlourish(ctx, W / 2, H * 0.543, 1.25, 0.8);
+    // title — a single fillText so Arabic keeps its shaping
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowColor = "rgba(0,0,0,0.7)";
+    ctx.shadowBlur = 22;
+    ctx.fillStyle = "rgba(255,255,255,0.97)";
+    ctx.font = fonts.big;
+    ctx.fillText("قراءة فنجان", W / 2, H * 0.474);
+
+    ctx.shadowBlur = 0;
+    drawFlourish(ctx, W / 2, H * 0.523, 1.25, 0.85);
     ctx.restore();
   }
 
@@ -517,7 +576,6 @@ export function drawFrame(ctx, t, A) {
 export function browserFonts() {
   return {
     caption: (px) => `800 ${px}px Cairo, "Noto Naskh Arabic", serif`,
-    brand: '400 14px Cairo, Tahoma, sans-serif',
     big: '700 44px Cairo, Tahoma, sans-serif',
   };
 }
@@ -528,7 +586,6 @@ export function nodeFonts(families = {}) {
   const uiBold = families.uiBold || "CairoUiBold";
   return {
     caption: (px) => `${px}px ${cap}`,
-    brand: `14px ${ui}`,
     big: `44px ${uiBold}`,
   };
 }
