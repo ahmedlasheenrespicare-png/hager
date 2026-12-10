@@ -197,6 +197,80 @@ def scroll_state(built_cue, t, dur=0.45):
     return s
 
 
+
+# ------------------------------------------------------------------ camera
+def detect_beats(path, sr=100, lo_hz=170.0):
+    """times of the low-end hits (the pulse the camera breathes with)"""
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    raw = subprocess.run([ff, '-v', 'error', '-i', path, '-ac', '1', '-ar', '22050',
+                          '-f', 's16le', '-'], capture_output=True).stdout
+    x = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    hop = 512
+    n = len(x) // hop
+    if n < 4:
+        return np.array([])
+    S = np.abs(np.fft.rfft(x[:n * hop].reshape(n, hop), axis=1))
+    fr = np.fft.rfftfreq(hop, 1 / 22050)
+    low = np.sqrt((S[:, fr < lo_hz] ** 2).sum(1))
+    fps = 22050 / hop
+    # resample to 100 fps
+    tt = np.arange(n) / fps
+    grid = np.arange(0, tt[-1], 1 / sr)
+    e = np.interp(grid, tt, low)
+    e = e / (np.percentile(e, 98) + 1e-9)
+    beats, i = [], 1
+    while i < len(e) - 1:
+        if e[i] > 0.55 and e[i] >= e[i - 1] and e[i] >= e[i + 1]:
+            j = i + int(0.06 * sr)
+            while j < len(e) - 1 and e[j] > e[i] * 0.6:
+                if e[j] > e[i]:
+                    i = j
+                j += 1
+            beats.append(i / sr)
+            i = j + int(0.12 * sr)
+        else:
+            i += 1
+    return np.array(beats)
+
+
+def pulse_at(t, beats, decay=0.11):
+    if len(beats) == 0:
+        return 0.0
+    k = np.searchsorted(beats, t)
+    v = 0.0
+    for b in beats[max(0, k - 3):k]:
+        v += np.exp(-(t - b) / decay)
+    return min(1.6, v)
+
+
+def cam_matrix(z, W, H, dx=0.0, dy=0.0):
+    cx, cy = W / 2.0, H / 2.0
+    return np.array([[z, 0, cx - z * cx + dx], [0, z, cy - z * cy + dy]], np.float32)
+
+
+def refine_man_mask(bg, fat, th=74.0):
+    """Pull the fat mask back onto the real silhouette (skin/tweed/cream are far
+    less "red" than the wall) so a parallax shift never reveals plate pixels
+    inside his body and vice-versa."""
+    from scipy import ndimage
+    fat = fat > 127
+    rd = bg[:, :, 0] - 0.5 * (bg[:, :, 1] + bg[:, :, 2])
+    m = (rd < th) & fat
+    m = ndimage.binary_closing(m, np.ones((5, 5)))
+    m = ndimage.binary_fill_holes(m)
+    lab, n = ndimage.label(m)
+    if n:
+        k = 1 + int(np.argmax(ndimage.sum(m, lab, range(1, n + 1))))
+        m = lab == k
+    return (m.astype(np.uint8) * 255)
+
+
+def clean_plate(bg, mask, r=14):
+    m = cv2.dilate((mask > 127).astype(np.uint8), np.ones((9, 9), np.uint8)) * 255
+    out = cv2.inpaint(bg.astype(np.uint8), m, r, cv2.INPAINT_TELEA)
+    return out.astype(np.float32)
+
+
 # ------------------------------------------------------------------ render
 def render_at(t, built, bg, shade, a):
     H, W = bg.shape[:2]
@@ -272,25 +346,34 @@ def render_at(t, built, bg, shade, a):
             base_c = HOT if hot else CREAM
             col = base_c[None, None, :] * sh[:, :, None]
             canvas[y0c:y1, x0c:x1] = np.clip(reg * (1 - rgba) + col * rgba, 0, 255)
-    # ending: melt to black, then the poem's first line
-    if a.end_fade > 0:
-        t0 = built[-1]['end'] + a.hold
-        t1 = t0 + 1.2
-        if t > t0:
-            u = min(1.0, (t - t0) / max(0.2, t1 - t0))
-            canvas *= (1.0 - (u * u * (3 - 2 * u)))
-    if a._title is not None:
-        ta = a._title
-        t_start = built[-1]['end'] + a.hold + 1.35
-        if t > t_start:
-            u = min(1.0, (t - t_start) / 0.6)
-            al, col, x0, y0 = ta
-            hh, ww = al.shape
-            x1, y1 = min(W, x0 + ww), min(H, y0 + hh)
-            rg = canvas[y0:y1, x0:x1]
-            aa = al[:y1 - y0, :x1 - x0, None] * u
-            canvas[y0:y1, x0:x1] = rg * (1 - aa) + col[:y1 - y0, :x1 - x0] * aa
     return np.clip(canvas, 0, 255)
+
+
+def end_alpha(t, built, a):
+    if a.end_fade <= 0:
+        return 1.0
+    t0 = built[-1]['end'] + a.hold
+    if t <= t0:
+        return 1.0
+    u = min(1.0, (t - t0) / 1.2)
+    return 1.0 - (u * u * (3 - 2 * u))
+
+
+def add_title(canvas, t, built, a):
+    if a._title is None:
+        return canvas
+    al, col, x0, y0 = a._title
+    t_start = built[-1]['end'] + a.hold + 1.35
+    if t <= t_start:
+        return canvas
+    u = min(1.0, (t - t_start) / 0.6)
+    H, W = canvas.shape[:2]
+    hh, ww = al.shape
+    x1, y1 = min(W, x0 + ww), min(H, y0 + hh)
+    rg = canvas[y0:y1, x0:x1]
+    aa = al[:y1 - y0, :x1 - x0, None] * u
+    canvas[y0:y1, x0:x1] = rg * (1 - aa) + col[:y1 - y0, :x1 - x0] * aa
+    return canvas
 
 
 def prep_cues(cues, args, env, sr, total):
@@ -330,7 +413,12 @@ def main():
     ap.add_argument('--fade', type=float, default=0.35)
     ap.add_argument('--pop', type=float, default=0.10)
     ap.add_argument('--fps', type=int, default=30)
-    ap.add_argument('--zoom', type=float, default=1.06)
+    ap.add_argument('--camera', type=int, default=1, help='beat camera on/off')
+    ap.add_argument('--push', type=float, default=0.045, help='slow push-in over the poem')
+    ap.add_argument('--beat-zoom', type=float, default=0.0045, help='zoom kick per bass hit')
+    ap.add_argument('--pull', type=float, default=0.012, help='release at the last accent')
+    ap.add_argument('--parallax', type=float, default=3.6, help='man layer drift in px')
+    ap.add_argument('--zoom', type=float, default=1.0)
     ap.add_argument('--end-fade', type=float, default=1.0, help='0 = keep the wall to the end')
     ap.add_argument('--title', default='', help='small line on black at the end')
     ap.add_argument('--until', type=float, default=0.0)
@@ -342,8 +430,15 @@ def main():
     lw = cv2.GaussianBlur(luma, (0, 0), 7)
     ref = np.median(lw[(lw > 50) & (lw < 250)])
     shade = (np.clip(lw / ref, 0.32, 1.28) ** 0.85 * 1.05).astype(np.float32)
-    manmask = np.array(Image.open(a.manmask).convert('L').resize((W, H)))
+    manmask = refine_man_mask(
+        bg, np.array(Image.open(a.manmask).convert('L').resize((W, H))))
     a._shade_shape = (H, W)
+    man_a = cv2.GaussianBlur((manmask > 127).astype(np.float32), (0, 0), 1.6)
+    wall_plate = clean_plate(bg, manmask) if a.camera else bg
+    beats = detect_beats(a.audio) if (a.camera and a.audio) else np.array([])
+    if len(beats):
+        print(f'{len(beats)} beats, first {beats[0]:.2f}s, '
+              f'median gap {np.median(np.diff(beats)):.3f}s')
 
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     total = a.until
@@ -381,9 +476,31 @@ def main():
             '-shortest', a.out]
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                             stderr=subprocess.PIPE)
+    t_end = built[-1]['end'] + a.hold
     for f in range(nfr):
-        proc.stdin.write(np.clip(render_at(f / a.fps, built, bg, shade, a), 0, 255)
-                         .astype(np.uint8).tobytes())
+        t = f / a.fps
+        wall = render_at(t, built, wall_plate, shade, a)
+        if a.camera:
+            p = pulse_at(t, beats)
+            z = 1.0 + a.push * min(1.0, t / max(1.0, t_end))
+            z *= (1.0 + a.beat_zoom * p)
+            if t > t_end - 0.9:                       # release on the last accent
+                u = min(1.0, (t - (t_end - 0.9)) / 1.6)
+                z *= 1.0 - a.pull * (u * u * (3 - 2 * u))
+            dx = a.parallax * (np.sin(2 * np.pi * (t + 2.0) / 13.0) + 0.45 * p)
+            dy = 0.6 * a.parallax * np.sin(2 * np.pi * (t + 6.0) / 17.0)
+            Mw = cam_matrix(z, W, H)
+            Mm = cam_matrix(z, W, H, dx, dy)
+            wall = cv2.warpAffine(wall, Mw, (W, H), flags=cv2.INTER_LINEAR,
+                                  borderMode=cv2.BORDER_REPLICATE)
+            man_w = cv2.warpAffine(bg, Mm, (W, H), flags=cv2.INTER_LINEAR,
+                                   borderMode=cv2.BORDER_REPLICATE)
+            a_w = cv2.warpAffine(man_a, Mm, (W, H), flags=cv2.INTER_LINEAR,
+                                 borderMode=cv2.BORDER_CONSTANT, borderValue=0)[:, :, None]
+            wall = wall * (1 - a_w) + man_w * a_w
+        wall *= end_alpha(t, built, a)
+        wall = add_title(wall, t, built, a)
+        proc.stdin.write(np.clip(wall, 0, 255).astype(np.uint8).tobytes())
         if f % 300 == 0:
             print(f'  frame {f}/{nfr}', flush=True)
     proc.stdin.close()
