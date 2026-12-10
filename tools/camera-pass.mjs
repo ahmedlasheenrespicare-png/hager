@@ -47,6 +47,11 @@ const STEP_ZOOM = Number(flag("step-zoom", "0.01"));
 const STEP_PAN = Number(flag("step-pan", "8"));
 const VIGNETTE = Number(flag("vignette", "0"));  // 0…1 corner darkness
 const GRAIN = Number(flag("grain", "0"));        // 0…1 fine grain
+/* true parallax: the man is cut out and travels with his own camera */
+const FG_MASK = flag("fg-mask", "");
+const FG_ZOOM = Number(flag("fg-zoom", "1.02"));
+const FG_PAN = Number(flag("fg-pan", "1.35"));
+const FG_BREATH = Number(flag("fg-breath", "1.4"));
 
 /* the source geometry, read from ffmpeg's banner */
 function probe(file) {
@@ -228,6 +233,27 @@ async function main() {
   const sctx = src.getContext("2d");
   const img = ctx.createImageData(w, h);
   const cam = makeCamera(dur, w / 1120);
+  const camFg = FG_MASK ? makeCamera(dur, w / 1120) : null;
+
+  /* the foreground cut-out is rebuilt every frame from the same pixels */
+  let fgCan = null;
+  let maskImg = null;
+  let fctx = null;
+  if (FG_MASK) {
+    maskImg = await loadImage(path.resolve(FG_MASK));
+    fgCan = createCanvas(w, h);
+    fctx = fgCan.getContext("2d");
+    console.log(`· parallax on · fg zoom ×${FG_ZOOM} · fg pan ×${FG_PAN}`);
+  }
+
+  const place = (c, zoomK, panK) => {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(c.roll);
+    ctx.scale(c.zoom * zoomK, c.zoom * zoomK);
+    ctx.translate(-w / 2 + c.dx * panK, -h / 2 + c.dy * panK);
+  };
 
   /* soft corner falloff that breathes, and a cheap grain tile */
   const vig = createCanvas(w, h);
@@ -264,13 +290,23 @@ async function main() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-    ctx.save();
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate(c.roll);
-    ctx.scale(c.zoom, c.zoom);
-    ctx.translate(-w / 2 + c.dx, -h / 2 + c.dy);
+    place(c, 1, 1);
     ctx.drawImage(src, 0, 0, w, h);
     ctx.restore();
+
+    if (fgCan) {
+      const cf = camFg(t);
+      fctx.setTransform(1, 0, 0, 1, 0, 0);
+      fctx.clearRect(0, 0, w, h);
+      fctx.globalCompositeOperation = "source-over";
+      fctx.drawImage(src, 0, 0, w, h);
+      fctx.globalCompositeOperation = "destination-in";
+      fctx.drawImage(maskImg, 0, 0, w, h);
+      fctx.globalCompositeOperation = "source-over";
+      place(cf, FG_ZOOM, FG_PAN);
+      ctx.drawImage(fgCan, 0, 0, w, h);
+      ctx.restore();
+    }
 
     if (VIGNETTE) {
       const breathe = 0.88 + 0.12 * Math.sin(2 * Math.PI * 0.085 * t + 0.5);
