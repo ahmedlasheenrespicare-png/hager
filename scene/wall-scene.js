@@ -49,6 +49,9 @@ export const FIT_MAX = Number(ENV.WALL_FIT_MAX) || 132;
 export const FIT_MIN = Number(ENV.WALL_FIT_MIN) || 54;
 export const FIT_LINES = Number(ENV.WALL_FIT_LINES) || 2;
 export const ANCHOR_Y = Number(ENV.WALL_ANCHOR_Y) || 0.22; // auto-fit blocks sit high on the wall
+export const ROW_ROOM = Number(ENV.WALL_ROW_ROOM) || 1.15;  // a single word may not blow past the column
+export const SHIFT_X = Number(ENV.WALL_SHIFT_X) || 0;      // nudge the block sideways (px)
+export const SHIFT_Y = Number(ENV.WALL_SHIFT_Y) || 0;
 // the camera frames a little tighter than the canvas, so the type keeps clear of
 // the edge by the widest zoom plus a margin
 export const SAFE_X = 16 + ((Number(ENV.WALL_PUSH_TO) || 1.055) - 1) * W / 2 + 10;
@@ -226,7 +229,7 @@ export function buildLayouts(ctx, cues, wordTimes = null) {
         // …and that the block still sits on the wall, above the carpet
         const blockH = ((ls.length - 1) * LINE_H + 0.92) * s;
         // a tall block has to stay in the empty half of the wall, clear of him
-        const room = ls.length >= 3 ? W * 0.42 : hard;
+        const room = Math.min(hard, limit * ROW_ROOM);
         if (ls.length <= FIT_LINES && widestLine <= Math.min(hard, room) && blockH <= H * 0.60) break;
       }
       size = s;
@@ -268,7 +271,7 @@ export function buildLayouts(ctx, cues, wordTimes = null) {
     // has to be inset by the widest zoom or the top line gets cropped
     const mx = SAFE_X;
     const my = SAFE_Y;
-    let sx = 0, sy = AUTOFIT ? H * ANCHOR_Y - (minY + maxY) / 2 : 0;
+    let sx = SHIFT_X, sy = (AUTOFIT ? H * ANCHOR_Y - (minY + maxY) / 2 : 0) + SHIFT_Y;
     sx = fit(sx, mx - minX, W - mx - maxX);
     sy = fit(sy, my - minY, H * 0.80 - my - maxY);
     const du = sx * c + sy * sn;

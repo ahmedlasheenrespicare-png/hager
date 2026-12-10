@@ -32,10 +32,10 @@ const flag = (name, fallback) => {
   return i >= 0 && argv[i + 1] ? argv[i + 1] : fallback;
 };
 
-const PHOTO = path.resolve(ROOT, "scene/assets/wall-clean.jpg");
+const PHOTO = path.resolve(ROOT, flag("photo", "scene/assets/wall-clean.jpg"));
 const AUDIO = path.resolve(ROOT, flag("audio", "scene/assets/wall-audio-mix.m4a"));
 const SRT = path.resolve(ROOT, flag("srt", "scene/assets/wall.srt"));
-const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
+const MASK = path.resolve(ROOT, flag("mask", "scene/assets/wall-person-mask.png"));
 const PROJECTION = path.resolve(ROOT, "scene/assets/wall-projection.mp4");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
 const POSTER = path.resolve(ROOT, flag("poster", "scene/assets/wall-poster.jpg"));
