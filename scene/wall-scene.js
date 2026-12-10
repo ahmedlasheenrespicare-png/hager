@@ -56,6 +56,8 @@ export const WORD_REVEAL = ENV.WALL_WORDS === "1";
 export const HOLD_MAX = Number(ENV.WALL_HOLD) || 1.4;
 export const HOT_INK = ENV.WALL_HOT || "#FFF6EA";  // the word being spoken
 export const HOT_FADE = 0.28;                      // …then cools back to the cream ink
+export const INK_SWEEP = ENV.WALL_SWEEP === "1";   // ink drawn across the wall instead of popping
+export const WIPE = 0.24;                          // seconds for one word to be "brushed" in
 
 /* camera ----------------------------------------------------------- */
 /* slow push-in, a slow tilt left→right, and a shake on every bass hit */
@@ -181,17 +183,24 @@ export function buildLayouts(ctx, cues) {
   return cues.map((cue) => {
     let size = SIZE;
     let wrapW = maxW;
+    let lines = [];
     if (AUTOFIT) {
+      const limit = W * FIT_W;
       ctx.font = `700 100px WallKufi`;
       const base = ctx.measureText(cue.text).width; // px at 100
-      const limit = W * FIT_W;
-      size = Math.round((FIT_LINES * limit * 100) / Math.max(1, base));
-      size = Math.max(FIT_MIN, Math.min(FIT_MAX, size));
+      let s = Math.round((FIT_LINES * limit * 100) / Math.max(1, base));
+      s = Math.max(FIT_MIN, Math.min(FIT_MAX, s));
+      // shrink until the text really fits in FIT_LINES lines
+      for (; s > FIT_MIN; s -= 2) {
+        ctx.font = `700 ${s}px WallKufi`;
+        if (wrapWords(ctx, cue.text, limit).length <= FIT_LINES) break;
+      }
+      size = s;
       wrapW = limit;
     }
     ctx.font = `700 ${size}px WallKufi`;
     const rtl = RTL_RE.test(cue.text);
-    const lines = wrapWords(ctx, cue.text, wrapW);
+    if (!lines.length) lines = wrapWords(ctx, cue.text, wrapW);
     const lh = size * LINE_H;
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
     let placed = lines.map((text, i) => {
@@ -236,7 +245,7 @@ export function buildLayouts(ctx, cues) {
       let cursor = 0;
       parts.forEach((word, wi) => {
         const left = lineW - (cursor + widths[wi]);
-        flat.push({ text: word, u: p.u + left, v: p.v, weight: word.length + 1.2 });
+        flat.push({ text: word, u: p.u + left, v: p.v, width: widths[wi], weight: word.length + 1.2 });
         cursor += widths[wi] + spaceW;
       });
     }
@@ -593,16 +602,43 @@ export function drawFrame(ctx, t, A) {
     if (WORD_REVEAL && lay.words) {
       // each word lands with the voice, and glows while it is spoken
       for (const w of lay.words) {
-        if (t < w.t0) continue;
-        const e = Math.min(1, (t - w.t0) / POP);
-        const alpha = e * outA;
-        const scale = 1 + 0.16 * (1 - e) * (1 - e);
+        if (t < w.t0) return;
         const hot = t < w.t1 ? 1 : Math.max(0, 1 - (t - w.t1) / HOT_FADE);
-        ctx.save();
-        ctx.translate(w.u, w.v);
-        ctx.scale(scale, scale);
-        inkWord(ctx, w.text, alpha, pat, hot);
-        ctx.restore();
+        if (INK_SWEEP) {
+          // the brush travels right → left, like the writing does
+          const e = Math.min(1, (t - w.t0) / WIPE);
+          const soft = e * e * (3 - 2 * e);
+          ctx.save();
+          ctx.translate(w.u, w.v);
+          ctx.beginPath();
+          const from = w.width * (1 - soft);
+          ctx.rect(from, -lay.size * 0.85, w.width - from + 3, lay.size * 1.7);
+          ctx.clip();
+          inkWord(ctx, w.text, outA, pat, hot);
+          ctx.restore();
+          if (soft < 0.995) {
+            // wet edge where the brush is right now — soft, never a hard line
+            ctx.save();
+            ctx.translate(w.u + from, w.v);
+            ctx.globalCompositeOperation = "lighter";
+            const g = ctx.createLinearGradient(-14, 0, 4, 0);
+            g.addColorStop(0, "rgba(255,228,200,0)");
+            g.addColorStop(0.75, `rgba(255,226,196,${0.34 * outA * (1 - soft)})`);
+            g.addColorStop(1, "rgba(255,226,196,0)");
+            ctx.fillStyle = g;
+            ctx.fillRect(-14, -lay.size * 0.5, 18, lay.size);
+            ctx.restore();
+          }
+        } else {
+          const e = Math.min(1, (t - w.t0) / POP);
+          const alpha = e * outA;
+          const scale = 1 + 0.16 * (1 - e) * (1 - e);
+          ctx.save();
+          ctx.translate(w.u, w.v);
+          ctx.scale(scale, scale);
+          inkWord(ctx, w.text, alpha, pat, hot);
+          ctx.restore();
+        }
       }
     } else {
       lay.placed.forEach((p, k) => {
