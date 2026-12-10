@@ -17,7 +17,7 @@
 
 export const W = 1120;
 export const H = 944;
-export const FPS = 30;
+export const FPS = 24;
 
 /* the wall's own ink + a cream that reads the same on camera */
 export const INK = "#EFBA98";
@@ -201,6 +201,9 @@ export const GLITCHES = [
 ];
 
 export const GRAIN_ALPHA = 0.11;
+export const PARALLAX = 0.015;   // the paint drifts 1.5% faster than the plaster
+export const VIGNETTE = 0.38;
+export const WARMTH = 0.1;
 
 /** 0 → 1 → 0 light pulse for the heavy words */
 function flashAt(t) {
@@ -264,8 +267,52 @@ function glitchBuf(ctx) {
 
 const rand = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
 
+/* --- painted ink -------------------------------------------- */
+/* the wall's own plaster noise, turned into a fill so the letters
+   are never flat cream — they look brushed onto the wall */
+const inkCache = new WeakMap();
+function inkPattern(ctx) {
+  const hit = inkCache.get(ctx);
+  if (hit) return hit;
+  const tw = 256, th = 216;
+  const g = scratch(ctx, tw, th);
+  const img = g.createImageData(tw, th);
+  const d = img.data;
+  // coarse mottling (brush pressure) + fine tooth
+  const gx = 16, gy = 14;
+  let seed = 91;
+  const grid = [];
+  for (let i = 0; i < (gx + 1) * (gy + 1); i++) {
+    seed = (seed * 16807) % 2147483647;
+    grid.push(seed / 2147483647);
+  }
+  const smooth = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < th; y++) {
+    const fy = (y / th) * gy, y0 = Math.floor(fy), ty = smooth(fy - y0);
+    for (let x = 0; x < tw; x++) {
+      const fx = (x / tw) * gx, x0 = Math.floor(fx), tx = smooth(fx - x0);
+      const a = grid[y0 * (gx + 1) + x0];
+      const b = grid[y0 * (gx + 1) + x0 + 1];
+      const c2 = grid[(y0 + 1) * (gx + 1) + x0];
+      const d2 = grid[(y0 + 1) * (gx + 1) + x0 + 1];
+      const v = (a * (1 - tx) + b * tx) * (1 - ty) + (c2 * (1 - tx) + d2 * tx) * ty;
+      seed = (seed * 16807) % 2147483647;
+      const fine = seed / 2147483647;
+      let lum = 226 + (v - 0.5) * 44 + (fine - 0.5) * 14;
+      lum = Math.max(196, Math.min(252, lum));
+      const i = (y * tw + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = lum;
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  const pat = ctx.createPattern(g.canvas, "repeat");
+  inkCache.set(ctx, pat);
+  return pat;
+}
+
 /* --- drawing ------------------------------------------------ */
-function inkLine(ctx, text, x, y, alpha) {
+function inkLine(ctx, text, x, y, alpha, pat) {
   ctx.globalAlpha = alpha;
   ctx.shadowColor = SHADOW;
   ctx.shadowBlur = SHADOW_BLUR;
@@ -278,6 +325,17 @@ function inkLine(ctx, text, x, y, alpha) {
   ctx.fillText(text, x + 1.4, y - 1.1);
   ctx.globalAlpha = alpha * 0.4;
   ctx.fillText(text, x - 1.2, y + 1.3);
+
+  // plaster grain multiplied into the glyphs — brush, not print
+  if (pat) {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = alpha * 0.6;
+    ctx.fillStyle = pat;
+    ctx.fillText(text, x, y);
+    ctx.globalCompositeOperation = "source-over";
+    ctx.fillStyle = INK;
+  }
+  ctx.globalAlpha = 1;
 }
 
 /**
@@ -310,8 +368,14 @@ export function drawFrame(ctx, t, A) {
 
   if (lay) {
     const outA = Math.min(1, Math.max(0, (cue.end - t) / FADE_OUT));
+    // parallax: the paint sits slightly "in front" of the plaster, so it
+    // drifts a touch faster than the photo as the camera pushes in
+    const prog = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
+    const pScale = 1 + PARALLAX * prog;
+    const pat = inkPattern(ctx);
     ctx.save();
     ctx.translate(PIVOT_X, PIVOT_Y);
+    ctx.scale(pScale, pScale);
     ctx.rotate(TILT);
     ctx.font = `700 ${lay.size}px WallKufi`;
     ctx.textAlign = "left";
@@ -329,7 +393,7 @@ export function drawFrame(ctx, t, A) {
       ctx.save();
       ctx.translate(p.u + dir * SLIDE * (1 - e), p.v);
       ctx.scale(scale, scale);
-      inkLine(ctx, p.text, 0, 0, alpha);
+      inkLine(ctx, p.text, 0, 0, alpha, pat);
       ctx.restore();
     });
     ctx.restore();
@@ -384,6 +448,19 @@ export function drawFrame(ctx, t, A) {
     }
   }
 
+  // grade: a warm lift and a soft vignette, like the still was shot on film
+  ctx.save();
+  ctx.globalCompositeOperation = "overlay";
+  ctx.fillStyle = `rgba(255,178,128,${WARMTH})`;
+  ctx.fillRect(0, 0, W, H);
+  const vig = ctx.createRadialGradient(W / 2, H * 0.46, Math.min(W, H) * 0.34, W / 2, H * 0.46, Math.max(W, H) * 0.78);
+  vig.addColorStop(0, "rgba(18,4,2,0)");
+  vig.addColorStop(1, `rgba(18,4,2,${VIGNETTE})`);
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = vig;
+  ctx.fillRect(0, 0, W, H);
+  ctx.restore();
+
   // film grain — glues the type to the photo
   const tiles = grainTiles(ctx);
   ctx.save();
@@ -392,11 +469,17 @@ export function drawFrame(ctx, t, A) {
   ctx.drawImage(tiles[Math.abs(Math.round(t * FPS)) % tiles.length], 0, 0, W, H);
   ctx.restore();
 
-  // gentle fade in / out of the whole clip
-  const fade = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (dur - t) / 0.5));
-  if (fade < 1) {
+  // end punch: hard cut on the last beat, one cream frame, then black
+  const cutAt = dur - 0.26;
+  if (t >= cutAt) {
     ctx.save();
-    ctx.globalAlpha = 1 - fade;
+    ctx.fillStyle = t < cutAt + 0.055 ? "#F7E3CF" : "#0a0403";
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  } else if (t < 0.35) {
+    // gentle fade in at the head only
+    ctx.save();
+    ctx.globalAlpha = 1 - t / 0.35;
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, W, H);
     ctx.restore();

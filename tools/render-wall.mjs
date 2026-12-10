@@ -32,7 +32,7 @@ const flag = (name, fallback) => {
 };
 
 const PHOTO = path.resolve(ROOT, "scene/assets/wall-clean.jpg");
-const AUDIO = path.resolve(ROOT, "scene/assets/wall-audio.m4a");
+const AUDIO = path.resolve(ROOT, "scene/assets/wall-audio-mix.m4a");
 const SRT = path.resolve(ROOT, "scene/assets/wall.srt");
 const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
@@ -95,7 +95,7 @@ async function main() {
     cues,
     layouts: buildLayouts(ctx, cues),
     fonts: nodeFonts(),
-    dur: full,
+    dur: duration,
     showGrain: false,
   };
 
