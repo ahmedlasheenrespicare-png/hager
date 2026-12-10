@@ -22,7 +22,10 @@ export const FPS = 30;
 
 /* the wall's own ink + a cream that reads the same on camera */
 export const INK = "#EFBA98";
-export const SHADOW = "rgba(74,8,6,0.58)"; // soft shadow, light comes from lower left
+export const SHADOW = "rgba(70,8,5,0.75)"; // soft shadow, light comes from lower left
+export const SHADOW_BLUR = 12;
+export const SHADOW_DX = 17;
+export const SHADOW_DY = -12;
 
 /* layout of the painted lettering --------------------------------- */
 export const TILT = (-16 * Math.PI) / 180; // the mural's own slope
@@ -238,9 +241,9 @@ export function buildLayouts(ctx, cues, mask) {
 function inkWord(ctx, word, x, y, px, alpha) {
   ctx.globalAlpha = alpha;
   ctx.shadowColor = SHADOW;
-  ctx.shadowBlur = 8 * px;
-  ctx.shadowOffsetX = 11 * px;
-  ctx.shadowOffsetY = -7 * px;
+  ctx.shadowBlur = SHADOW_BLUR * px;
+  ctx.shadowOffsetX = SHADOW_DX * px;
+  ctx.shadowOffsetY = SHADOW_DY * px;
   ctx.fillText(word, x, y);
   // hand-painted uneven edge (no shadow on these, they sit in the ink)
   ctx.shadowColor = "transparent";
