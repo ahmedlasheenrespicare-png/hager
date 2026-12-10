@@ -65,6 +65,8 @@ export const HOT_INK = ENV.WALL_HOT || "#FFF6EA";  // the word being spoken
 export const HOT_FADE = 0.28;                      // …then cools back to the cream ink
 export const INK_SWEEP = ENV.WALL_SWEEP === "1";   // ink drawn across the wall instead of popping
 export const WIPE = 0.24;                          // seconds for one word to be "brushed" in
+export const LETTERS = ENV.WALL_LETTERS === "1";   // the brush writes letter by letter, at the pace of the voice
+export const LETTER_FADE = Number(ENV.WALL_LETTER_FADE || 0.09); // seconds for one letter to land
 export const EMPH_SCALE = 1.14;                    // key words sit a touch larger
 export const PLASTER = Number(ENV.WALL_PLASTER || 0.34);  // how much the wall drinks the ink
 export const WET = Number(ENV.WALL_WET || 1);              // the ink is wet, then dries
@@ -662,6 +664,40 @@ const rgb = (a, b, k) => {
 };
 
 /** one word of the phrase — the word being spoken lights up, then cools */
+/* how much of a word the hand has written by now, 0…1 — one letter at a time,
+   spread across the time the word is actually spoken. The clip grows from the
+   right, so the joined Arabic shapes stay joined. */
+const CW = new WeakMap();
+function lettersIn(ctx, w, t) {
+  let cw = CW.get(w);
+  const chars = [...w.text];
+  const n = chars.length;
+  if (!cw || cw.length !== n) {
+    cw = [];
+    let acc = "";
+    for (const ch of chars) {
+      acc += ch;
+      cw.push(ctx.measureText(acc).width);
+    }
+    CW.set(w, cw);
+  }
+  const full = Math.max(1, cw[n - 1]);
+  const speak = Math.max(0.30, (w.t1 || w.t0 + 0.4) - w.t0);
+  const step = speak / n;
+  let k = 0;
+  for (let i = 0; i < n; i++) {
+    const e = (t - (w.t0 + i * step)) / LETTER_FADE;
+    if (e <= 0) break;
+    k = i + Math.min(1, e);
+  }
+  if (k <= 0) return 0;
+  const i0 = Math.floor(k);
+  const frac = k - i0;
+  const base = i0 > 0 ? cw[i0 - 1] : 0;
+  const next = cw[Math.min(n - 1, i0)];
+  return Math.min(1, (base + (next - base) * frac) / full);
+}
+
 function inkWord(ctx, text, alpha, pat, hot, plaster) {
   const glow = Math.max(0, Math.min(1, hot));
   ctx.fillStyle = glow > 0.01 ? rgb(INK, HOT_INK, glow) : INK;
@@ -799,7 +835,7 @@ export function drawFrame(ctx, t, A) {
         if (INK_SWEEP) {
           // the brush travels right → left, like the writing does
           const e = Math.min(1, (t - w.t0) / WIPE);
-          const soft = e * e * (3 - 2 * e);
+          const soft = LETTERS ? lettersIn(ctx, w, t) : e * e * (3 - 2 * e);
           ctx.save();
           wordCtx();
           ctx.beginPath();

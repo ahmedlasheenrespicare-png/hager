@@ -12,7 +12,8 @@
     "render:wall": "node tools/render-wall.mjs",
     "render:wall2": "bash tools/wall2.sh",
     "render:wall3": "bash tools/wall3.sh",
-    "camera": "node tools/camera-pass.mjs"
+    "camera": "node tools/camera-pass.mjs",
+    "render:wall4": "bash tools/wall4.sh"
   },
   "dependencies": {
     "clsx": "2.1.1",
