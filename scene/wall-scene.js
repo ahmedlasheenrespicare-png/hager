@@ -267,6 +267,82 @@ function glitchBuf(ctx) {
 
 const rand = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
 
+
+/* --- atmosphere: light pulse, gobo shadow, dust ----------------- */
+export const SPOT_CX = 0.53, SPOT_CY = 0.47;   // × W / H — behind the man
+export const SPOT_R = 0.5;                     // × W
+export const SPOT_BASE = 0.07;                 // resting glow
+export const SPOT_PULSE = 0.18;                // extra light on each beat
+export const SPOT_DECAY = 0.19;
+export const GOBO_ALPHA = 0.13;                // window / leaf shadow on the wall
+export const DUST_COUNT = 70;
+export const DUST_ALPHA = 0.3;
+
+/** beat envelope: 1 on the hit, easing out over ~0.4s */
+function beatPulse(t) {
+  let idx = -1;
+  for (let i = 0; i < BEATS.length; i++) if (BEATS[i] <= t + 1e-6) idx = i;
+  if (idx < 0) return 0;
+  const d = t - BEATS[idx];
+  return d < 0.4 ? Math.exp(-d / SPOT_DECAY) : 0;
+}
+
+/* a soft window + foliage shadow, built once at low res so it stays blurry */
+const goboCache = new WeakMap();
+function goboTexture(ctx) {
+  let c = goboCache.get(ctx);
+  if (c) return c;
+  const gw = 320, gh = 270;
+  const g = scratch(ctx, gw, gh);
+  g.clearRect(0, 0, gw, gh);
+  g.fillStyle = "#000";
+  // window: two thin bars crossing the upper-left of the wall
+  g.fillRect(-20, 44, 96, 3);
+  g.fillRect(26, -20, 3, 118);
+  // foliage: soft blobs, kept small so they read as leaves not stains
+  let seed = 733;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 22; i++) {
+    const x = 118 + rnd() * 190, y = rnd() * 96, r = 5 + rnd() * 12;
+    g.beginPath();
+    g.ellipse(x, y, r, r * (0.4 + rnd() * 0.4), rnd() * 3, 0, Math.PI * 2);
+    g.fill();
+  }
+  c = g.canvas;
+  goboCache.set(ctx, c);
+  return c;
+}
+
+/** dust motes: deterministic, drifting up with a little parallax */
+function drawDust(ctx, t) {
+  let seed = 4241;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  for (let i = 0; i < DUST_COUNT; i++) {
+    const depth = rnd();                       // 0 far … 1 near
+    const x0 = rnd() * W;
+    const y0 = rnd() * H;
+    const speed = 6 + depth * 26;
+    const drift = 4 + depth * 16;
+    const x = ((x0 + Math.sin(t * (0.18 + depth * 0.2) + i) * drift) % W + W) % W;
+    const y = ((y0 - t * speed) % H + H) % H;
+    const r = 0.6 + depth * 2.4;
+    ctx.globalAlpha = DUST_ALPHA * (0.25 + depth * 0.75) * (0.6 + 0.4 * Math.sin(t * 1.3 + i));
+    ctx.fillStyle = "rgba(255,222,186,1)";
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+    if (depth > 0.75) {   // the nearest motes glow a touch
+      ctx.globalAlpha *= 0.35;
+      ctx.beginPath();
+      ctx.arc(x, y, r * 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  ctx.restore();
+}
+
 /* --- painted ink -------------------------------------------- */
 /* the wall's own plaster noise, turned into a fill so the letters
    are never flat cream — they look brushed onto the wall */
@@ -398,6 +474,34 @@ export function drawFrame(ctx, t, A) {
     });
     ctx.restore();
 
+    // bass pulse: a warm light breathing behind him
+    const pulse = beatPulse(t);
+    const lamp = SPOT_BASE + SPOT_PULSE * pulse;
+    if (lamp > 0.004) {
+      const r = W * SPOT_R * (1 + 0.06 * pulse);
+      const grad = ctx.createRadialGradient(W * SPOT_CX, H * SPOT_CY, r * 0.05, W * SPOT_CX, H * SPOT_CY, r);
+      grad.addColorStop(0, `rgba(255,206,164,${lamp})`);
+      grad.addColorStop(0.45, `rgba(255,178,132,${lamp * 0.5})`);
+      grad.addColorStop(1, "rgba(255,150,110,0)");
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    // window / foliage shadow drifts over the wall and the paint
+    const gobo = goboTexture(ctx);
+    const gx = Math.sin(t * 0.11) * 26 - 12;
+    const gy = Math.sin(t * 0.07 + 1.1) * 16 - 8;
+    ctx.save();
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = GOBO_ALPHA * (0.75 + 0.25 * Math.sin(t * 0.23));
+    ctx.translate(W * 0.18 + gx, H * 0.12 + gy);
+    ctx.rotate(0.012 * Math.sin(t * 0.05));
+    ctx.drawImage(gobo, 0, 0, W * 1.05, H * 1.05);
+    ctx.restore();
+
     // the man stands in front of the paint
     if (person) ctx.drawImage(person, 0, 0, W, H);
   }
@@ -460,6 +564,10 @@ export function drawFrame(ctx, t, A) {
   ctx.fillStyle = vig;
   ctx.fillRect(0, 0, W, H);
   ctx.restore();
+
+  // dust drifting in front of the wall (screen space: it sits between
+  // the camera and the wall, so it is not glued to the photo)
+  drawDust(ctx, t);
 
   // film grain — glues the type to the photo
   const tiles = grainTiles(ctx);

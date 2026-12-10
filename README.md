@@ -85,6 +85,11 @@ ffmpeg -ss 10.30 -t 15.30 -i scene/assets/wall-quote.mp4 \
   scene/assets/wall-quote-vertical.mp4
 ```
 
+جو المكان: **إضاءة دائرية ورا الراجل بتنُبض مع كل ضربة بيس** (`SPOT_BASE`,
+`SPOT_PULSE`, `SPOT_DECAY`)، **ظل شباك وورق شجر بيتحرك ببطء على الحيطة**
+(`GOBO_ALPHA`)، و**غبار بيسبح في الضوء** (`DUST_COUNT`, `DUST_ALPHA`) — كله خافت
+عن قصد. صورة المعاينة المقارنة: `wall-fx-preview.jpg`.
+
 مخرجات إضافية: `wall-quote-vertical.mp4` (1080×1920، 15.3 ث)، `wall-cover-01..03.jpg`
 (1080×1350 للبوستات)، و`reel-caption.txt` (كابشن + هاشتاجات جاهزة).
 الصوت المستخدم `wall-audio-mix.m4a` — نفس الصوت الأصلي + ضربة sub خفيفة على
