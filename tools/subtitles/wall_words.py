@@ -135,12 +135,12 @@ def make_drips(al, rng, n=9, pad=30):
     return cv2.GaussianBlur(d, (0, 0), 0.7)
 
 
-def build_cue(words, times, S, lines, args, shade_shape):
-    Hc, Wc = shade_shape
+def build_cue(words, times, S, lines, args):
+    """two passes: paint every word, then stack the lines by their real ink"""
     maxw = args.right - args.left
     gap = 0.30 * S
-    base = 0.0 if len(lines) > 3 else (3 - len(lines)) / 2.0
-    sprites = []
+    tn = np.tan(np.deg2rad(abs(args.angle)))
+    items = []
     for li, (line, sc) in enumerate(lines):
         cursor = args.right
         for (wi, ww, hh) in line:
@@ -151,19 +151,34 @@ def build_cue(words, times, S, lines, args, shade_shape):
             a = np.maximum(a, splatter(m > 0.5, rng) * 0.9)
             a = rotated(a, args.angle)
             oh, ow = a.shape
-            cx = cursor - ow / 2
-            cy = args.slot0 + (li + base) * args.line_h + (args.right - cx) * np.tan(
-                np.deg2rad(abs(args.angle)))
-            x0 = max(2, min(int(round(cx - ow / 2)), Wc - ow - 1))
-            y0 = max(2, min(int(round(cy - oh / 2)), Hc - oh - 1))
-            sprites.append(dict(al=a.astype(np.float32), glow=np.clip(cv2.GaussianBlur(a, (0, 0), 3.5) - a, 0, 1),
-                                drip=make_drips(a, rng), x0=x0, y0=y0, cx=cx, cy=cy,
-                                line=li, base=base, t0=times[wi][0], t1=times[wi][1]))
+            rows = np.nonzero(a.max(1) > 0.5)[0]
+            if len(rows) == 0:
+                cursor -= ow + gap
+                continue
+            items.append(dict(al=a.astype(np.float32),
+                              glow=np.clip(cv2.GaussianBlur(a, (0, 0), 3.5) - a, 0, 1),
+                              drip=make_drips(a, rng),
+                              line=li, cx=cursor - ow / 2, ow=ow, oh=oh,
+                              ink0=int(rows.min()), ink1=int(rows.max()),
+                              t0=times[wi][0], t1=times[wi][1]))
             cursor -= ow + gap
-    return sprites
+    if not items:
+        return [], 170.0
+    ink = {}
+    for it in items:
+        ink[it['line']] = max(ink.get(it['line'], 0), it['ink1'] - it['ink0'])
+    spacing = float(min(205.0, max(172.0, max(ink.values()) + 24)))
+    base = 0.0 if len(lines) > 3 else (3 - len(lines)) / 2.0
+    for it in items:
+        slot = it['line'] + base
+        cy = args.center + (slot - 1.0) * spacing + (args.right - it['cx']) * tn
+        it['slot'] = slot
+        it['x0'] = int(round(it['cx'] - it['ow'] / 2))
+        it['y0'] = int(round(cy - (it['ink0'] + it['ink1']) / 2.0))
+    return items, spacing
 
 
-def scroll_state(built_cue, t, dur=0.35):
+def scroll_state(built_cue, t, dur=0.45):
     """how many line-slots have scrolled up at time t (float, eased)"""
     s = 0.0
     for (ti, target) in built_cue['events']:
@@ -191,15 +206,15 @@ def render_at(t, built, bg, shade, a):
         for sp in cue['sprites']:
             if t < sp['t0']:
                 continue
-            slot = sp['line'] + sp['base'] - sc
+            slot = sp['slot'] - sc
             if slot < -0.95:
                 continue
             fade_slot = 1.0
             if slot < -0.55:
                 fade_slot = max(0.0, (slot + 0.95) / 0.4)
-            if slot > 2.02:                       # entering from below the wall
-                fade_slot *= max(0.0, min(1.0, (2.72 - slot) / 0.70))
-            dy = int(round(-(sc) * a.line_h))
+            if slot > 2.0:                        # entering from below the wall
+                fade_slot *= max(0.0, min(1.0, (2.55 - slot) / 0.55))
+            dy = int(round(-sc * cue['spacing']))
             age = t - sp['t0']
             k, amp = 1.0, 1.0
             if age < a.pop:
@@ -214,7 +229,8 @@ def render_at(t, built, bg, shade, a):
                 nh, nw = max(1, int(hh * k)), max(1, int(ww * k))
                 al = cv2.resize(al, (nw, nh), interpolation=cv2.INTER_LINEAR)
                 glow = cv2.resize(glow, (nw, nh), interpolation=cv2.INTER_LINEAR)
-                x0 = int(round(sp['cx'] - nw / 2)); y0 = int(round(sp['cy'] - nh / 2)) + dy
+                x0 = int(round(sp['cx'] - nw / 2))
+                y0 = int(round(sp['y0'] + sp['oh'] / 2 + dy - nh / 2))
             else:
                 x0, y0 = sp['x0'], sp['y0'] + dy
             hh, ww = al.shape
@@ -278,7 +294,7 @@ def prep_cues(cues, args, env, sr, total):
         S = fit_size(words, args.right - args.left)
         lines = pack(words, S, args.right - args.left)
         times = word_windows(words, s0, e0, env, sr)
-        sprites = build_cue(words, times, S, lines, args, args._shade_shape)
+        sprites, spacing = build_cue(words, times, S, lines, args)
         events = []
         seen = -1
         for sp in sorted(sprites, key=lambda s: s['t0']):
@@ -288,7 +304,7 @@ def prep_cues(cues, args, env, sr, total):
         last = i + 1 >= len(cues)
         vis_end = total if last else min(cues[i + 1][0], e0 + args.hold + args.fade)
         built.append(dict(start=s0, end=e0, vis_end=vis_end, sprites=sprites, last=last,
-                          events=events))
+                          events=events, spacing=spacing))
         moved = [round(times[k][0], 2) for k in range(len(words))]
         print(f'{s0:6.2f}-{e0:6.2f} S={S} lines={len(lines)} words={len(words)} '
               f't={moved}  {text}')
@@ -303,8 +319,7 @@ def main():
     ap.add_argument('--angle', type=float, default=14.5)
     ap.add_argument('--right', type=float, default=520)
     ap.add_argument('--left', type=float, default=70)
-    ap.add_argument('--slot0', type=float, default=400)
-    ap.add_argument('--line-h', type=float, default=170)
+    ap.add_argument('--center', type=float, default=505, help='vertical centre of the 3 slots')
     ap.add_argument('--hold', type=float, default=1.4)
     ap.add_argument('--fade', type=float, default=0.35)
     ap.add_argument('--pop', type=float, default=0.10)
