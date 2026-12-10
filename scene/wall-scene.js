@@ -49,6 +49,10 @@ export const FIT_MAX = Number(ENV.WALL_FIT_MAX) || 132;
 export const FIT_MIN = Number(ENV.WALL_FIT_MIN) || 54;
 export const FIT_LINES = Number(ENV.WALL_FIT_LINES) || 2;
 export const ANCHOR_Y = Number(ENV.WALL_ANCHOR_Y) || 0.22; // auto-fit blocks sit high on the wall
+// the camera frames a little tighter than the canvas, so the type keeps clear of
+// the edge by the widest zoom plus a margin
+export const SAFE_X = 16 + ((Number(ENV.WALL_PUSH_TO) || 1.055) - 1) * W / 2 + 10;
+export const SAFE_Y = 16 + ((Number(ENV.WALL_PUSH_TO) || 1.055) - 1) * H / 2 + 8;
 
 /* words land one by one, like the voice; and a line lingers through a
    short silence instead of blinking out */
@@ -58,12 +62,23 @@ export const HOT_INK = ENV.WALL_HOT || "#FFF6EA";  // the word being spoken
 export const HOT_FADE = 0.28;                      // …then cools back to the cream ink
 export const INK_SWEEP = ENV.WALL_SWEEP === "1";   // ink drawn across the wall instead of popping
 export const WIPE = 0.24;                          // seconds for one word to be "brushed" in
+export const EMPH_SCALE = 1.14;                    // key words sit a touch larger
+export const UNDER_W = 0.05;                      // brush underline thickness (× size)
+export const UNDER_GROW = 0.16;                    // seconds the underline takes to sweep
+
+/* the words that carry the line — they get weight */
+const EMPH_RE = /^[\u0621-\u064A]*?(كفر|مقتولة|بعيدة|بلاد|غصب|رغم|قصيدة|سامعك)/;
+export function isEmph(word) {
+  return EMPH_RE.test(word.replace(/[.،؟!…"]/g, ""));
+}
 
 /* camera ----------------------------------------------------------- */
 /* slow push-in, a slow tilt left→right, and a shake on every bass hit */
 export const BEATS = envList(ENV.WALL_BEATS) || [0.02, 1.52, 1.81, 2.19, 2.92, 3.97, 4.31, 5.37, 5.71, 6.77, 7.11, 7.82, 8.22, 8.51, 9.56, 9.91, 10.37, 12.03, 12.7, 14.1, 15.16, 15.5, 16.25, 16.9, 17.64, 17.95, 18.3, 19.7, 20.46, 20.75, 21.1, 22.5, 23.84, 25.29];
-export const ZOOM_FROM = 1.0;
-export const ZOOM_TO = 1.055;   // 5.5% push-in across the clip
+export const ZOOM_FROM = Number(ENV.WALL_BASE_ZOOM) || 1.0; // starts a touch tight…
+export const ZOOM_TO = Number(ENV.WALL_PUSH_TO) || 1.055;   // …and pushes in a few %
+export const PULL = (envList(ENV.WALL_PULL) || []).map(Number); // [start,end] pull back to 1.0
+const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 export const ROLL_DEG = 0.5;    // how far the camera tilts either way
 export const SHAKE_PX = 8;      // beat shake, in pixels
 export const SHAKE_DEG = 0.16;  // beat shake, in degrees
@@ -71,7 +86,12 @@ export const SHAKE_DECAY = 0.09;
 
 function camera(t, dur) {
   const p = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
-  let zoom = ZOOM_FROM + (ZOOM_TO - ZOOM_FROM) * p;
+  let zoom = ZOOM_FROM + (ZOOM_TO - ZOOM_FROM) * smooth(p);
+  // the last line: the camera steps back and the whole wall comes into frame
+  if (PULL.length === 2 && t > PULL[0]) {
+    const k = smooth((t - PULL[0]) / Math.max(0.2, PULL[1] - PULL[0]));
+    zoom = ZOOM_TO + (1.0 - ZOOM_TO) * k;
+  }
   let roll = (ROLL_DEG * Math.PI / 180) * Math.sin(p * Math.PI * 2);
   let dx = 0, dy = 0, spin = 0;
 
@@ -92,6 +112,8 @@ function camera(t, dur) {
 }
 
 /* timing ---------------------------------------------------------- */
+export const END_MODE = ENV.WALL_END || "punch";   // "loop" = cut straight out, no black
+
 export const FADE_OUT = 0.14;
 export const POP = 0.1;       // one line pops in over 100 ms
 export const STAGGER = 0.05;  // lines follow each other by 50 ms
@@ -176,11 +198,11 @@ function wrapWords(ctx, text, maxW) {
  */
 const RTL_RE = /[\u0600-\u06FF]/;
 
-export function buildLayouts(ctx, cues) {
+export function buildLayouts(ctx, cues, wordTimes = null) {
   const maxW = W * CAP_MAXW;
   const LEFT = -W * 0.44;
   const c = Math.cos(TILT), sn = Math.sin(TILT);
-  return cues.map((cue) => {
+  return cues.map((cue, i) => {
     let size = SIZE;
     let wrapW = maxW;
     let lines = [];
@@ -190,10 +212,17 @@ export function buildLayouts(ctx, cues) {
       const base = ctx.measureText(cue.text).width; // px at 100
       let s = Math.round((FIT_LINES * limit * 100) / Math.max(1, base));
       s = Math.max(FIT_MIN, Math.min(FIT_MAX, s));
+      const hard = W - 2 * SAFE_X - 20; // a single word may never break
       // shrink until the text really fits in FIT_LINES lines
       for (; s > FIT_MIN; s -= 2) {
         ctx.font = `700 ${s}px WallKufi`;
-        if (wrapWords(ctx, cue.text, limit).length <= FIT_LINES) break;
+        const ls = wrapWords(ctx, cue.text, limit);
+        const widestLine = Math.max(...ls.map((l) => ctx.measureText(l).width));
+        // …and that the block still sits on the wall, above the carpet
+        const blockH = ((ls.length - 1) * LINE_H + 0.92) * s;
+        // a tall block has to stay in the empty half of the wall, clear of him
+        const room = ls.length >= 3 ? W * 0.42 : hard;
+        if (ls.length <= FIT_LINES && widestLine <= Math.min(hard, room) && blockH <= H * 0.60) break;
       }
       size = s;
       wrapW = limit;
@@ -216,9 +245,11 @@ export function buildLayouts(ctx, cues) {
 
     // keep the whole block inside the frame (accounting for the tilt)
     const corners = [];
-    const half = size * 0.62;
     for (const p of placed) {
-      for (const [x, y] of [[p.u, p.v - half], [p.u + p.w, p.v - half], [p.u, p.v + half], [p.u + p.w, p.v + half]]) {
+      const m = ctx.measureText(p.text);
+      const asc = m.actualBoundingBoxAscent || size * 0.62;
+      const desc = m.actualBoundingBoxDescent || size * 0.62;
+      for (const [x, y] of [[p.u, p.v - asc], [p.u + p.w, p.v - asc], [p.u, p.v + desc], [p.u + p.w, p.v + desc]]) {
         corners.push([PIVOT_X + x * c - y * sn, PIVOT_Y + x * sn + y * c]);
       }
     }
@@ -228,9 +259,13 @@ export function buildLayouts(ctx, cues) {
     const maxY = Math.max(...corners.map((k) => k[1]));
     // shift in world space, then convert back into the tilted frame
     const fit = (v, lo, hi) => (lo > hi ? lo : Math.min(Math.max(v, lo), hi));
+    // the camera sits a few percent tighter than the canvas, so the safe area
+    // has to be inset by the widest zoom or the top line gets cropped
+    const mx = SAFE_X;
+    const my = SAFE_Y;
     let sx = 0, sy = AUTOFIT ? H * ANCHOR_Y - (minY + maxY) / 2 : 0;
-    sx = fit(sx, 16 - minX, W - 16 - maxX);
-    sy = fit(sy, 16 - minY, H * 0.80 - maxY);
+    sx = fit(sx, mx - minX, W - mx - maxX);
+    sy = fit(sy, my - minY, H * 0.80 - my - maxY);
     const du = sx * c + sy * sn;
     const dv = -sx * sn + sy * c;
     placed = placed.map((p) => ({ ...p, u: p.u + du, v: p.v + dv }));
@@ -249,12 +284,22 @@ export function buildLayouts(ctx, cues) {
         cursor += widths[wi] + spaceW;
       });
     }
-    const total = flat.reduce((a, w) => a + w.weight, 0) || 1;
-    let acc = 0;
-    for (const w of flat) {
-      w.t0 = cue.start + ((cue.end - cue.start) * acc) / total;
-      acc += w.weight;
-      w.t1 = cue.start + ((cue.end - cue.start) * acc) / total;
+    for (const w of flat) w.emph = isEmph(w.text);
+    const real = wordTimes && wordTimes[i];
+    if (real && real.length === flat.length) {
+      // timed from the recording itself, kept inside the cue it belongs to
+      flat.forEach((w, k) => {
+        w.t0 = Math.max(cue.start, Math.min(real[k][0], cue.end - 0.12));
+        w.t1 = Math.min(cue.end - 0.02, Math.max(real[k][1], w.t0 + 0.08));
+      });
+    } else {
+      const total = flat.reduce((a, w) => a + w.weight, 0) || 1;
+      let acc = 0;
+      for (const w of flat) {
+        w.t0 = cue.start + ((cue.end - cue.start) * acc) / total;
+        acc += w.weight;
+        w.t1 = cue.start + ((cue.end - cue.start) * acc) / total;
+      }
     }
 
     return { size, lines, placed, rtl, words: flat };
@@ -584,7 +629,9 @@ export function drawFrame(ctx, t, A) {
   const lay = cue && layouts[cue.i];
 
   if (lay) {
-    const outA = Math.min(1, Math.max(0, (cue.end - t) / FADE_OUT));
+    const nextStart = cues[cue.i + 1] ? cues[cue.i + 1].start : Infinity;
+    const fading = nextStart > cue.end + 0.25;           // a gap → let it fade
+    const outA = fading ? Math.min(1, Math.max(0, (cue.end - t) / FADE_OUT)) : 1;
     // parallax: the paint sits slightly "in front" of the plaster, so it
     // drifts a touch faster than the photo as the camera pushes in
     const prog = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
@@ -602,14 +649,23 @@ export function drawFrame(ctx, t, A) {
     if (WORD_REVEAL && lay.words) {
       // each word lands with the voice, and glows while it is spoken
       for (const w of lay.words) {
-        if (t < w.t0) return;
+        if (t < w.t0) break;
         const hot = t < w.t1 ? 1 : Math.max(0, 1 - (t - w.t1) / HOT_FADE);
+        const em = w.emph ? EMPH_SCALE : 1;
+        const wordCtx = () => {
+          ctx.translate(w.u, w.v);
+          if (em !== 1) {
+            ctx.translate(w.width / 2, 0);
+            ctx.scale(em, em);
+            ctx.translate(-w.width / 2, 0);
+          }
+        };
         if (INK_SWEEP) {
           // the brush travels right → left, like the writing does
           const e = Math.min(1, (t - w.t0) / WIPE);
           const soft = e * e * (3 - 2 * e);
           ctx.save();
-          ctx.translate(w.u, w.v);
+          wordCtx();
           ctx.beginPath();
           const from = w.width * (1 - soft);
           ctx.rect(from, -lay.size * 0.85, w.width - from + 3, lay.size * 1.7);
@@ -619,7 +675,7 @@ export function drawFrame(ctx, t, A) {
           if (soft < 0.995) {
             // wet edge where the brush is right now — soft, never a hard line
             ctx.save();
-            ctx.translate(w.u + from, w.v);
+            ctx.translate(w.u + from * em, w.v);
             ctx.globalCompositeOperation = "lighter";
             const g = ctx.createLinearGradient(-14, 0, 4, 0);
             g.addColorStop(0, "rgba(255,228,200,0)");
@@ -634,10 +690,31 @@ export function drawFrame(ctx, t, A) {
           const alpha = e * outA;
           const scale = 1 + 0.16 * (1 - e) * (1 - e);
           ctx.save();
-          ctx.translate(w.u, w.v);
+          wordCtx();
           ctx.scale(scale, scale);
           inkWord(ctx, w.text, alpha, pat, hot);
           ctx.restore();
+        }
+
+        // a single brush stroke under the words that carry the line
+        if (w.emph) {
+          const u = Math.min(1, Math.max(0, (t - w.t0 - WIPE * 0.55) / UNDER_GROW));
+          if (u > 0) {
+            const y = lay.size * 0.47;
+            ctx.save();
+            wordCtx();
+            ctx.strokeStyle = INK;
+            ctx.globalAlpha = 0.75 * outA;
+            ctx.lineCap = "round";
+            ctx.lineWidth = lay.size * UNDER_W;
+            ctx.beginPath();
+            // the stroke runs right → left, with the brush
+            ctx.moveTo(w.width * 0.97, y + lay.size * 0.02);
+            const xe = w.width * (0.95 - 0.9 * u);
+            ctx.quadraticCurveTo(w.width * 0.5, y - lay.size * 0.03, xe, y + lay.size * 0.008);
+            ctx.stroke();
+            ctx.restore();
+          }
         }
       }
     } else {
@@ -762,13 +839,13 @@ export function drawFrame(ctx, t, A) {
   ctx.restore();
 
   // end punch: hard cut on the last beat, one cream frame, then black
-  const cutAt = dur - 0.26;
+  const cutAt = END_MODE === "loop" ? Infinity : dur - 0.26;
   if (t >= cutAt) {
     ctx.save();
     ctx.fillStyle = t < cutAt + 0.055 ? "#F7E3CF" : "#0a0403";
     ctx.fillRect(0, 0, W, H);
     ctx.restore();
-  } else if (t < 0.35) {
+  } else if (t < 0.35 && END_MODE !== "loop") {
     // gentle fade in at the head only
     ctx.save();
     ctx.globalAlpha = 1 - t / 0.35;

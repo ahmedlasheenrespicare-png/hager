@@ -40,6 +40,10 @@ const PROJECTION = path.resolve(ROOT, "scene/assets/wall-projection.mp4");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
 const POSTER = path.resolve(ROOT, flag("poster", "scene/assets/wall-poster.jpg"));
 const STILLS = flag("stills", "");
+const WORDS = flag("words", "");
+const FADE_OUT = Number(flag("fadeout", "0.8"));
+const POSTER_AT = flag("poster-at", "");
+const SHIFT = Number(flag("shift", "0")) || 0;   // lead silence before the first line
 const DEFAULT_END = 25.6;      // last beat of the lyric block — see README
 
 function run(args, { stdin } = {}) {
@@ -108,7 +112,12 @@ function videoFrames(file, from = 0) {
 async function main() {
   registerFonts();
   const photo = await loadImage(PHOTO);
-  const cues = parseSrt(await readFile(SRT, "utf8"));
+  const cues = parseSrt(await readFile(SRT, "utf8")).map((c, i) => ({ ...c, i }));
+  const wordTimes = WORDS ? JSON.parse(await readFile(path.resolve(ROOT, WORDS), "utf8")) : null;
+  if (SHIFT) {
+    for (const c of cues) { c.start += SHIFT; c.end += SHIFT; }
+    if (wordTimes) for (const k of Object.keys(wordTimes)) wordTimes[k] = wordTimes[k].map(([a, b]) => [a + SHIFT, b + SHIFT]);
+  }
   const full = await mediaDuration(AUDIO);
 
   const from = Math.max(0, Number(flag("start", "0")) || 0);
@@ -131,7 +140,7 @@ async function main() {
     photo: projCanvas || photo,
     person: makePerson(ctx, photo, mask),
     cues,
-    layouts: buildLayouts(ctx, cues),
+    layouts: buildLayouts(ctx, cues, wordTimes),
     fonts: nodeFonts(),
     dur: duration,
     showGrain: false,
@@ -172,7 +181,7 @@ async function main() {
     "-c:v", "libx264", "-preset", "slow", "-crf", "22",
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k",
-    "-af", `atrim=0:${duration.toFixed(2)},afade=t=out:st=${Math.max(0, duration - 0.8).toFixed(2)}:d=0.8`,
+    "-af", `atrim=0:${duration.toFixed(2)},afade=t=out:st=${Math.max(0, duration - FADE_OUT).toFixed(2)}:d=${FADE_OUT.toFixed(2)}`,
     "-movflags", "+faststart",
     "-t", duration.toFixed(2), "-shortest",
     OUT,
@@ -204,7 +213,9 @@ async function main() {
   });
 
   // poster
-  const posterT = Math.max(from, cues.length ? cues[Math.floor(cues.length / 2)].start + 0.3 : 1);
+  const posterT = POSTER_AT
+    ? Number(POSTER_AT)
+    : Math.max(from, cues.length ? cues[Math.floor(cues.length / 2)].start + 0.3 : 1);
   if (useProjection) {
     const grab = videoFrames(PROJECTION, posterT);
     const raw = await grab();
