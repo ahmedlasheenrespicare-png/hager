@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>الفيديو — نسختين</title>
+<title>القصيدة على الحيطة</title>
 <style>
   :root { color-scheme: dark; }
   body {
@@ -11,32 +11,40 @@
     font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
     display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22px;
   }
-  h1 { font-size: 18px; font-weight: 600; letter-spacing: .3px; margin: 4px 0 0; color: #f3e6cc; }
+  h1 { font-size: 19px; font-weight: 600; letter-spacing: .3px; margin: 4px 0 0; color: #f3e6cc; }
+  p.sub { margin: 0; font-size: 12.5px; color: #b39b78; text-align: center; max-width: 640px; line-height: 1.6; }
   .row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
   .card { background: #1f100d; border: 1px solid #3a201a; border-radius: 14px; padding: 12px; }
   .card h2 { font-size: 13px; font-weight: 500; margin: 0 0 8px; color: #c9b48f; text-align: center; }
   video { display: block; border-radius: 10px; background: #000; width: min(46vw, 340px); }
+  video.main { width: min(88vw, 720px); }
   a { color: #f0c987; }
   .links { font-size: 12px; text-align: center; margin-top: 6px; }
 </style>
 </head>
 <body>
   <h1>وبتسأليني مت ليه؟</h1>
+  <p class="sub">الكلام بقى مكتوب على الحيطة نفسها، مكان «اتقن شغلك»، وبيظهر كلمتين كلمتين مع الصوت.</p>
   <div class="row">
     <div class="card">
-      <h2>على صورة المورال (صوت + ترجمة)</h2>
-      <video src="/mural-poem.mp4" controls playsinline preload="metadata"></video>
-      <div class="links"><a href="/mural-poem.mp4" download>تحميل</a></div>
+      <h2>الكلام على الحيطة (كلمتين كلمتين)</h2>
+      <video class="main" src="/wall-poem.mp4" controls playsinline preload="metadata"></video>
+      <div class="links"><a href="/wall-poem.mp4" download>تحميل</a></div>
     </div>
   </div>
   <div class="row">
+    <div class="card">
+      <h2>على صورة المورال (ترجمة تحت)</h2>
+      <video src="/mural-poem.mp4" controls playsinline preload="metadata"></video>
+      <div class="links"><a href="/mural-poem.mp4" download>تحميل</a></div>
+    </div>
     <div class="card">
       <h2>نضيفة (أوضح قراءة)</h2>
       <video src="/poem-subtitled.mp4" controls playsinline preload="metadata"></video>
       <div class="links"><a href="/poem-subtitled.mp4" download>تحميل</a></div>
     </div>
     <div class="card">
-      <h2>بكشيدة أطول (أقرب للمورال)</h2>
+      <h2>بكشيدة أطول</h2>
       <video src="/poem-subtitled-kashida.mp4" controls playsinline preload="metadata"></video>
       <div class="links"><a href="/poem-subtitled-kashida.mp4" download>تحميل</a></div>
     </div>
