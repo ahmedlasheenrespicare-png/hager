@@ -1,6 +1,6 @@
 /* browser glue for scene/wall.html — photo + song + SRT captions */
 
-import { W, H, FPS, drawFrame, parseSrt, browserFonts, cueAt } from "./wall-scene.js";
+import { W, H, FPS, drawFrame, parseSrt, buildLayouts, browserFonts, cueAt } from "./wall-scene.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("stage");
@@ -13,6 +13,7 @@ const cur = $("cur");
 const A = {
   photo: null,
   cues: [],
+  layouts: [],
   fonts: browserFonts(),
   dur: 62,
   showGrain: false,
@@ -38,9 +39,24 @@ async function boot() {
   } catch {}
 
   try {
-    await Promise.all([document.fonts.load("700 104px WallKufi", "Mo' money,")]);
+    await Promise.all([document.fonts.load("700 104px WallKufi", "Welcome")]);
     await document.fonts.ready;
   } catch {}
+
+  // the man + floor mask: the words are kept off it
+  let mask = null;
+  try {
+    const m = new Image();
+    m.src = "./assets/wall-person-mask.png";
+    await m.decode();
+    mask = m;
+  } catch {}
+
+  try {
+    A.layouts = buildLayouts(ctx, A.cues, mask);
+  } catch (e) {
+    console.warn("layout failed", e);
+  }
 
   const setDur = () => {
     if (!Number.isFinite(song.duration) || song.duration < 1) return;

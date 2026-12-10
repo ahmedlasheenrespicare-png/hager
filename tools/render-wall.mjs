@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 
-import { W, H, FPS, drawFrame, nodeFonts, parseSrt } from "../scene/wall-scene.js";
+import { W, H, FPS, drawFrame, nodeFonts, parseSrt, buildLayouts } from "../scene/wall-scene.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -34,6 +34,7 @@ const flag = (name, fallback) => {
 const PHOTO = path.resolve(ROOT, "scene/assets/wall-clean.jpg");
 const AUDIO = path.resolve(ROOT, "scene/assets/wall-audio.m4a");
 const SRT = path.resolve(ROOT, "scene/assets/wall.srt");
+const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
 const POSTER = path.resolve(ROOT, "scene/assets/wall-poster.jpg");
 const STILLS = flag("stills", "");
@@ -81,16 +82,20 @@ async function main() {
   const to = Math.min(full, Number(flag("end", String(full))) || full);
   const duration = Math.max(0.5, to - from);
 
+  const mask = await loadImage(MASK).catch(() => null);
+
+  const canvas = createCanvas(W, H);
+  const ctx = canvas.getContext("2d");
+  ctx.__scratch = (w, h) => createCanvas(w, h).getContext("2d");
+
   const assets = {
     photo,
     cues,
+    layouts: buildLayouts(ctx, cues, mask),
     fonts: nodeFonts(),
     dur: full,
     showGrain: false,
   };
-
-  const canvas = createCanvas(W, H);
-  const ctx = canvas.getContext("2d");
 
   if (STILLS) {
     const times = STILLS.split(",").map(Number).filter(Number.isFinite);
