@@ -47,23 +47,6 @@ const STEP_ZOOM = Number(flag("step-zoom", "0.01"));
 const STEP_PAN = Number(flag("step-pan", "8"));
 const VIGNETTE = Number(flag("vignette", "0"));  // 0…1 corner darkness
 const GRAIN = Number(flag("grain", "0"));        // 0…1 fine grain
-/* true parallax: the man is cut out and travels with his own camera */
-const FG_MASK = flag("fg-mask", "");
-const FG_ZOOM = Number(flag("fg-zoom", "1.02"));
-const FG_PAN = Number(flag("fg-pan", "1.35"));
-const FG_BREATH = Number(flag("fg-breath", "1.4"));
-/* the man's cast shadow, stretched across the wall behind him */
-const SHADOW = flag("shadow", "");
-const SH_SCALE = Number(flag("shadow-scale", "1.55"));
-const SH_SHEAR = Number(flag("shadow-shear", "-0.28"));
-const SH_ANCHOR = (flag("shadow-anchor", "") || "").split(",").map(Number);
-const SH_ALPHA = Number(flag("shadow-alpha", "0.5"));
-const SH_PAN = Number(flag("shadow-pan", "0.72"));
-const SH_BEAT = Number(flag("shadow-beat", "0.08"));
-const SH_SX = Number(flag("shadow-sx", "1"));
-const SH_SY = Number(flag("shadow-sy", "1"));
-const SH_IN = Number(flag("shadow-in", "0"));
-const SH_BEAT_SCALE = Number(flag("shadow-beat-scale", "0"));
 
 /* the source geometry, read from ffmpeg's banner */
 function probe(file) {
@@ -91,14 +74,6 @@ const smooth = (x) => {
   const k = Math.min(1, Math.max(0, x));
   return k * k * (3 - 2 * k);
 };
-
-let BEAT_I = -1;
-const idxAt = () => BEAT_I;
-function lastBeat(t) {
-  BEAT_I = -1;
-  for (let i = 0; i < BEATS.length; i++) if (BEATS[i] <= t + 1e-6) BEAT_I = i;
-  return BEAT_I >= 0 ? BEATS[BEAT_I] : 0;
-}
 
 function makeCamera(dur, scalePx) {
   const px = (v) => v * scalePx;
@@ -253,36 +228,6 @@ async function main() {
   const sctx = src.getContext("2d");
   const img = ctx.createImageData(w, h);
   const cam = makeCamera(dur, w / 1120);
-  const camFg = FG_MASK ? makeCamera(dur, w / 1120) : null;
-
-  /* the foreground cut-out is rebuilt every frame from the same pixels */
-  let fgCan = null;
-  let maskImg = null;
-  let fctx = null;
-  if (FG_MASK) {
-    maskImg = await loadImage(path.resolve(FG_MASK));
-    fgCan = createCanvas(w, h);
-    fctx = fgCan.getContext("2d");
-    console.log(`· parallax on · fg zoom ×${FG_ZOOM} · fg pan ×${FG_PAN}`);
-  }
-
-  let shadowImg = null;
-  if (SHADOW) {
-    shadowImg = await loadImage(path.resolve(SHADOW));
-    console.log(`· shadow on · ×${SH_SCALE} · shear ${SH_SHEAR} · α${SH_ALPHA}`);
-  }
-
-  const applyCam = (c, zoomK, panK) => {
-    ctx.translate(w / 2, h / 2);
-    ctx.rotate(c.roll);
-    ctx.scale(c.zoom * zoomK, c.zoom * zoomK);
-    ctx.translate(-w / 2 + c.dx * panK, -h / 2 + c.dy * panK);
-  };
-  const place = (c, zoomK, panK) => {
-    ctx.setTransform(1, 0, 0, 1, 0, 0);
-    ctx.save();
-    applyCam(c, zoomK, panK);
-  };
 
   /* soft corner falloff that breathes, and a cheap grain tile */
   const vig = createCanvas(w, h);
@@ -319,42 +264,13 @@ async function main() {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, w, h);
-    place(c, 1, 1);
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(c.roll);
+    ctx.scale(c.zoom, c.zoom);
+    ctx.translate(-w / 2 + c.dx, -h / 2 + c.dy);
     ctx.drawImage(src, 0, 0, w, h);
     ctx.restore();
-
-    if (shadowImg) {
-      const ax = SH_ANCHOR[0] || w * 0.48;
-      const ay = SH_ANCHOR[1] || h * 0.86;
-      const beat = idxAt(t) >= 0 ? Math.exp(-Math.max(0, t - lastBeat(t)) / 0.22) : 0;
-      ctx.save();
-      ctx.setTransform(1, 0, 0, 1, 0, 0);
-      ctx.globalCompositeOperation = "multiply";
-      const grow = SH_IN > 0 ? smooth(t / SH_IN) : 1;
-      ctx.globalAlpha = Math.min(1, SH_ALPHA * grow * (0.9 + SH_BEAT * beat));
-      applyCam(c, 1 + (c.zoom - 1) * 0.88, SH_PAN);
-      ctx.translate(ax, ay);
-      ctx.transform(1, 0, SH_SHEAR, 1, 0, 0);
-      const sc = SH_SCALE * (1 + SH_BEAT_SCALE * beat);
-      ctx.scale(sc * SH_SX, sc * SH_SY);
-      ctx.translate(-ax, -ay);
-      ctx.drawImage(shadowImg, 0, 0, w, h);
-      ctx.restore();
-    }
-
-    if (fgCan) {
-      const cf = camFg(t);
-      fctx.setTransform(1, 0, 0, 1, 0, 0);
-      fctx.clearRect(0, 0, w, h);
-      fctx.globalCompositeOperation = "source-over";
-      fctx.drawImage(src, 0, 0, w, h);
-      fctx.globalCompositeOperation = "destination-in";
-      fctx.drawImage(maskImg, 0, 0, w, h);
-      fctx.globalCompositeOperation = "source-over";
-      place(cf, FG_ZOOM, FG_PAN);
-      ctx.drawImage(fgCan, 0, 0, w, h);
-      ctx.restore();
-    }
 
     if (VIGNETTE) {
       const breathe = 0.88 + 0.12 * Math.sin(2 * Math.PI * 0.085 * t + 0.5);
