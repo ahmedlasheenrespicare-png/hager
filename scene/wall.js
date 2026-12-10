@@ -53,7 +53,7 @@ async function boot() {
   } catch {}
 
   try {
-    A.layouts = buildLayouts(ctx, A.cues, mask);
+    A.layouts = buildLayouts(ctx, A.cues);
     A.person = makePerson(ctx, A.photo, mask);
   } catch (e) {
     console.warn("layout failed", e);

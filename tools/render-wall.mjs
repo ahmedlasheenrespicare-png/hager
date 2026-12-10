@@ -93,7 +93,7 @@ async function main() {
     photo,
     person: makePerson(ctx, photo, mask),
     cues,
-    layouts: buildLayouts(ctx, cues, mask),
+    layouts: buildLayouts(ctx, cues),
     fonts: nodeFonts(),
     dur: full,
     showGrain: false,
