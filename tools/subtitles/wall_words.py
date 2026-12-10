@@ -1,9 +1,12 @@
 """Word-by-word poem painted on the wall, synced to the voice.
 
- * every word lands on the wall at its own moment (cue time split by word length)
- * the word being spoken glows warm (#FFD9BE), the rest stay cream ink
- * a word pops in over 0.10 s; each cue stays 1.4 s after its end, then fades
- * long sentences flow onto a second page of three lines instead of shrinking
+ * word timing: syllable weights, then each boundary snaps to the quietest
+   point of the real audio envelope nearby (so the ink lands on the spoken word)
+ * the word being spoken glows warm (#FFD9BE + soft halo), the rest stay cream
+ * every new word drops a few wet paint specks under it for 0.45 s
+ * long sentences scroll up the wall (teleprompter) instead of flipping pages
+ * each cue stays 1.4 s after its end, then melts; the film ends on black with
+   the poem's first line as a title
 
   python3 wall_words.py BG.png subs.srt out.mp4 --audio clip.mp4 --manmask mask.png
 """
@@ -16,9 +19,57 @@ from wall_subs import (parse_srt, phrase_mask, paint_texture, splatter, CREAM, F
 from letters import shape
 
 HOT = np.array([255, 217, 190], np.float32)
+AR = set('ءآأؤإئابةتثجحخدذرزسشصضطظعغفقكلمنهوىي')
+LONG = set('اوىي')
 
 
-# ------------------------------------------------------------------ measuring
+# ------------------------------------------------------------------ timing
+def est_syllables(w):
+    letters = [c for c in w if c in AR]
+    if not letters:
+        return 1.0
+    lv = sum(1 for i, c in enumerate(letters) if c in LONG and i > 0)
+    cons = len(letters) - lv
+    return max(1.0, cons / 1.55 + 0.35 * lv)
+
+
+def load_env(path, sr=100):
+    ff = imageio_ffmpeg.get_ffmpeg_exe()
+    raw = subprocess.run([ff, '-v', 'error', '-i', path, '-ac', '1', '-ar', '16000',
+                          '-f', 's16le', '-'], capture_output=True).stdout
+    a = np.frombuffer(raw, dtype=np.int16).astype(np.float32) / 32768.0
+    hop = 160
+    n = len(a) // hop
+    if n == 0:
+        return np.ones(10, np.float32)
+    e = np.sqrt((a[:n * hop].reshape(n, hop) ** 2).mean(1))
+    k = np.exp(-0.5 * (np.arange(-8, 9) / 3.0) ** 2)
+    k /= k.sum()
+    e = np.convolve(e, k, 'same')
+    return (e / (np.percentile(e, 97) + 1e-9)).astype(np.float32)
+
+
+def word_windows(words, t0, t1, env, sr=100, snap=0.10, mingap=0.09):
+    wts = [est_syllables(w) + 0.25 for w in words]
+    tot = sum(wts)
+    bounds, acc = [], 0.0
+    for w in wts[:-1]:
+        acc += w
+        bounds.append(t0 + (t1 - t0) * acc / tot)
+    snapped, prev = [], t0
+    for i, b in enumerate(bounds):
+        lo = max(0, int((b - snap) * sr)); hi = min(len(env), int((b + snap) * sr))
+        nb = b
+        if hi > lo + 2:
+            nb = (lo + int(np.argmin(env[lo:hi]))) / sr
+        nb = max(nb, prev + mingap)
+        nb = min(nb, t1 - mingap * (len(bounds) - i))
+        snapped.append(nb); prev = nb
+    edges = [t0] + snapped + [t1]
+    return [(edges[k], edges[k + 1]) for k in range(len(words))]
+
+
+# ------------------------------------------------------------------ layout
 def text_wh(word, S):
     font = ImageFont.truetype(FONT, int(S * SS))
     bb = font.getbbox(shape(word))
@@ -30,7 +81,6 @@ def _linew(line, S, gap_r=0.30):
 
 
 def pack(words, S, maxw, gap_r=0.30, min_scale=0.62):
-    """one word per line like the mural; only short lines take a second word"""
     lines, cur = [], []
     for i, w in enumerate(words):
         ww, hh = text_wh(w, S)
@@ -46,25 +96,16 @@ def pack(words, S, maxw, gap_r=0.30, min_scale=0.62):
             cur = [(i, ww, hh)]
     if cur:
         lines.append(cur)
-    # too many lines -> merge the cheapest adjacent pair that still reads big
-    while len(lines) > 3:
-        best, bi = 9e9, None
-        for k in range(len(lines) - 1):
-            cand = lines[k] + lines[k + 1]
-            tot = _linew(cand, S, gap_r)
-            if tot < best and min(1.0, maxw / tot) >= min_scale:
-                best, bi = tot, k
-        if bi is None:
-            break
-        lines[bi:bi + 2] = [lines[bi] + lines[bi + 1]]
     return [(line, min(1.0, maxw / _linew(line, S, gap_r))) for line in lines]
 
 
-def fit_size(words, maxw, top=150, floor=110):
+def fit_size(words, maxw, top=150, floor=118):
+    best = floor
     for S in range(top, floor - 1, -5):
+        best = S
         if len(pack(words, S, maxw)) <= 3:
             return S
-    return 125
+    return best
 
 
 def rotated(a, angle):
@@ -76,22 +117,31 @@ def rotated(a, angle):
     return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def build_cue(words, times, S, lines, args, shade, manmask):
-    """returns sprites with page numbers"""
-    Hc, Wc = shade.shape[:2]
+def make_drips(al, rng, n=9, pad=30):
+    """wet paint specks hanging under a word that has just been written"""
+    h, w = al.shape
+    d = np.zeros((h + pad, w), np.float32)
+    cols = np.nonzero(al[int(h * 0.45):, :].max(0) > 0.5)[0]
+    if len(cols) == 0:
+        return d
+    for _ in range(n):
+        x = int(rng.choice(cols) + rng.integers(-3, 4))
+        x = max(0, min(w - 1, x))
+        y = int(h * 0.55 + rng.uniform(0, h * 0.55 + pad))
+        y = max(2, min(h + pad - 3, y))
+        cv2.circle(d, (x, y), int(max(1, round(rng.uniform(1.6, 4.2)))), 1.0, -1)
+        if rng.random() < 0.6:
+            cv2.line(d, (x, y - int(rng.integers(3, 14))), (x, y), 1.0, 1)
+    return cv2.GaussianBlur(d, (0, 0), 0.7)
+
+
+def build_cue(words, times, S, lines, args, shade_shape):
+    Hc, Wc = shade_shape
     maxw = args.right - args.left
     gap = 0.30 * S
+    base = 0.0 if len(lines) > 3 else (3 - len(lines)) / 2.0
     sprites = []
     for li, (line, sc) in enumerate(lines):
-        page, band = li // 3, li % 3
-        nbands = 3 if len(lines) - page * 3 >= 3 else len(lines) - page * 3
-        if nbands == 1:
-            bands = [570]
-        elif nbands == 2:
-            bands = [485, 665]
-        else:
-            bands = [400, 565, 730]
-        cy0 = bands[band]
         cursor = args.right
         for (wi, ww, hh) in line:
             word = words[wi]
@@ -102,94 +152,146 @@ def build_cue(words, times, S, lines, args, shade, manmask):
             a = rotated(a, args.angle)
             oh, ow = a.shape
             cx = cursor - ow / 2
-            cy = cy0 + (args.right - cx) * np.tan(np.deg2rad(abs(args.angle)))
-            x0 = int(round(cx - ow / 2)); y0 = int(round(cy - oh / 2))
-            x0 = max(2, min(x0, Wc - ow - 1)); y0 = max(2, min(y0, Hc - oh - 1))
-            sh = shade[y0:y0 + oh, x0:x0 + ow]
-            mm = manmask[y0:y0 + oh, x0:x0 + ow]
-            al = a * (mm < 128)
-            rgb_c = np.clip(CREAM[None, None, :] * sh[:, :, None], 0, 255)
-            rgb_h = np.clip(HOT[None, None, :] * (0.45 + 0.55 * sh[:, :, None]), 0, 255)
-            sprites.append(dict(al=al.astype(np.float32),
-                                rc=rgb_c.astype(np.float32), rh=rgb_h.astype(np.float32),
-                                x0=x0, y0=y0, cx=cx, cy=cy, page=page,
-                                t0=times[wi][0], t1=times[wi][1]))
+            cy = args.slot0 + (li + base) * args.line_h + (args.right - cx) * np.tan(
+                np.deg2rad(abs(args.angle)))
+            x0 = max(2, min(int(round(cx - ow / 2)), Wc - ow - 1))
+            y0 = max(2, min(int(round(cy - oh / 2)), Hc - oh - 1))
+            sprites.append(dict(al=a.astype(np.float32), glow=np.clip(cv2.GaussianBlur(a, (0, 0), 3.5) - a, 0, 1),
+                                drip=make_drips(a, rng), x0=x0, y0=y0, cx=cx, cy=cy,
+                                line=li, base=base, t0=times[wi][0], t1=times[wi][1]))
             cursor -= ow + gap
     return sprites
 
 
-def render_at(t, built, bg, a):
+def scroll_state(built_cue, t, dur=0.35):
+    """how many line-slots have scrolled up at time t (float, eased)"""
+    s = 0.0
+    for (ti, target) in built_cue['events']:
+        if target <= 0:
+            continue
+        if t < ti:
+            break
+        u = min(1.0, (t - ti) / dur)
+        s = max(s, target * (u * u * (3 - 2 * u)))
+    return s
+
+
+# ------------------------------------------------------------------ render
+def render_at(t, built, bg, shade, a):
     H, W = bg.shape[:2]
     canvas = bg.copy()
     cue = None
     for c in built:
         if c['start'] <= t < c['vis_end']:
             cue = c
-    if cue is None:
-        return canvas
-    hold_end = 1e9 if cue.get('last') else cue['end'] + a.hold
-    mul = 1.0 if t < hold_end else max(0.0, 1.0 - (t - hold_end) / max(a.fade, 1e-3))
-    for pg, p_start in cue['pages']:
-        if t < p_start:
-            continue
-        pmul = mul
-        if pg + 1 in cue['page_start']:
-            nxt = cue['page_start'][pg + 1]
-            if t >= nxt:
-                pmul *= max(0.0, 1.0 - (t - nxt) / 0.25)
+    if cue is not None:
+        hold_end = 1e9 if cue.get('last') else cue['end'] + a.hold
+        mul = 1.0 if t < hold_end else max(0.0, 1.0 - (t - hold_end) / max(a.fade, 1e-3))
+        sc = scroll_state(cue, t)
         for sp in cue['sprites']:
-            if sp['page'] != pg or t < sp['t0']:
+            if t < sp['t0']:
                 continue
+            slot = sp['line'] + sp['base'] - sc
+            if slot < -0.95:
+                continue
+            fade_slot = 1.0
+            if slot < -0.55:
+                fade_slot = max(0.0, (slot + 0.95) / 0.4)
+            if slot > 2.02:                       # entering from below the wall
+                fade_slot *= max(0.0, min(1.0, (2.72 - slot) / 0.70))
+            dy = int(round(-(sc) * a.line_h))
             age = t - sp['t0']
             k, amp = 1.0, 1.0
             if age < a.pop:
                 u = age / a.pop
                 k = 0.90 + 0.10 * u
                 amp = min(1.0, u * 2.2)
-            hot = sp['t0'] <= t < sp['t1']
-            al, rgb = sp['al'], (sp['rh'] if hot else sp['rc'])
+            al = sp['al']
+            glow = sp['glow']
+            drip = sp['drip']
             if k != 1.0:
                 hh, ww = al.shape
                 nh, nw = max(1, int(hh * k)), max(1, int(ww * k))
                 al = cv2.resize(al, (nw, nh), interpolation=cv2.INTER_LINEAR)
-                rgb = cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_LINEAR)
-                x0 = int(round(sp['cx'] - nw / 2)); y0 = int(round(sp['cy'] - nh / 2))
+                glow = cv2.resize(glow, (nw, nh), interpolation=cv2.INTER_LINEAR)
+                x0 = int(round(sp['cx'] - nw / 2)); y0 = int(round(sp['cy'] - nh / 2)) + dy
             else:
-                x0, y0 = sp['x0'], sp['y0']
+                x0, y0 = sp['x0'], sp['y0'] + dy
             hh, ww = al.shape
-            x0 = max(0, x0); y0 = max(0, y0)
+            x0c, y0c = max(0, x0), max(0, y0)
             x1, y1 = min(W, x0 + ww), min(H, y0 + hh)
-            ww, hh = x1 - x0, y1 - y0
-            if ww <= 0 or hh <= 0:
+            if x1 <= x0c or y1 <= y0c:
                 continue
-            al2 = al[:hh, :ww, None] * (amp * pmul)
-            rgb = rgb[:hh, :ww]
-            reg = canvas[y0:y1, x0:x1]
-            canvas[y0:y1, x0:x1] = reg * (1 - al2) + rgb * al2
-    return canvas
+            sx, sy = x0c - x0, y0c - y0
+            if age < 0.45 and drip.size:                     # wet paint specks
+                dh, dw = drip.shape
+                ddx0, ddy0 = max(0, sp['x0']), max(0, sp['y0'] + dy)
+                ddx1 = min(W, sp['x0'] + dw); ddy1 = min(H, sp['y0'] + dy + dh)
+                if ddx1 > ddx0 and ddy1 > ddy0:
+                    dslice = drip[ddy0 - (sp['y0'] + dy):ddy1 - (sp['y0'] + dy),
+                              ddx0 - sp['x0']:ddx1 - sp['x0']]
+                    dsh = shade[ddy0:ddy1, ddx0:ddx1]
+                    dm = dslice[:, :, None] * (amp * mul * fade_slot * (1 - age / 0.45))
+                    dreg = canvas[ddy0:ddy1, ddx0:ddx1]
+                    canvas[ddy0:ddy1, ddx0:ddx1] = np.clip(
+                        dreg * (1 - dm) + (CREAM[None, None, :] * dsh[:, :, None]) * dm, 0, 255)
+            al = al[sy:sy + (y1 - y0c), sx:sx + (x1 - x0c)]
+            glow = glow[sy:sy + (y1 - y0c), sx:sx + (x1 - x0c)]
+            drip = drip[sy:sy + (y1 - y0c), sx:sx + (x1 - x0c)]
+            sh = shade[y0c:y1, x0c:x1]
+            hot = sp['t0'] <= t < sp['t1']
+            g = (min(1.0, (t - sp['t0']) / 0.12) *
+                 min(1.0, max(0.0, (sp['t1'] - t) / 0.12)))
+            reg = canvas[y0c:y1, x0c:x1]
+            if hot and g > 0:                                # warm halo
+                gm = (glow[:, :, None] * (0.22 * g * mul * fade_slot))
+                reg = reg + (HOT[None, None, :] * sh[:, :, None]) * gm
+            rgba = al[:, :, None] * (amp * mul * fade_slot)
+            base_c = HOT if hot else CREAM
+            col = base_c[None, None, :] * sh[:, :, None]
+            canvas[y0c:y1, x0c:x1] = np.clip(reg * (1 - rgba) + col * rgba, 0, 255)
+    # ending: melt to black, then the poem's first line
+    if a.end_fade > 0:
+        t0 = built[-1]['end'] + a.hold
+        t1 = t0 + 1.2
+        if t > t0:
+            u = min(1.0, (t - t0) / max(0.2, t1 - t0))
+            canvas *= (1.0 - (u * u * (3 - 2 * u)))
+    if a._title is not None:
+        ta = a._title
+        t_start = built[-1]['end'] + a.hold + 1.35
+        if t > t_start:
+            u = min(1.0, (t - t_start) / 0.6)
+            al, col, x0, y0 = ta
+            hh, ww = al.shape
+            x1, y1 = min(W, x0 + ww), min(H, y0 + hh)
+            rg = canvas[y0:y1, x0:x1]
+            aa = al[:y1 - y0, :x1 - x0, None] * u
+            canvas[y0:y1, x0:x1] = rg * (1 - aa) + col[:y1 - y0, :x1 - x0] * aa
+    return np.clip(canvas, 0, 255)
 
 
-def prep_cues(cues, args, shade, manmask, total):
+def prep_cues(cues, args, env, sr, total):
     built = []
     for i, (s0, e0, text) in enumerate(cues):
         words = text.split()
-        wts = [len(w) + 1 for w in words]
-        acc, times, tot = 0.0, [], float(sum(wts))
-        for w in wts:
-            times.append((s0 + (e0 - s0) * acc / tot, s0 + (e0 - s0) * (acc + w) / tot))
-            acc += w
         S = fit_size(words, args.right - args.left)
         lines = pack(words, S, args.right - args.left)
-        sprites = build_cue(words, times, S, lines, args, shade, manmask)
-        page_start = {}
-        for sp in sprites:
-            page_start[sp['page']] = min(page_start.get(sp['page'], 1e9), sp['t0'])
+        times = word_windows(words, s0, e0, env, sr)
+        sprites = build_cue(words, times, S, lines, args, args._shade_shape)
+        events = []
+        seen = -1
+        for sp in sorted(sprites, key=lambda s: s['t0']):
+            if sp['line'] > seen:
+                seen = sp['line']
+                events.append((sp['t0'], max(0, sp['line'] - 2)))
         last = i + 1 >= len(cues)
         vis_end = total if last else min(cues[i + 1][0], e0 + args.hold + args.fade)
         built.append(dict(start=s0, end=e0, vis_end=vis_end, sprites=sprites, last=last,
-                          pages=sorted(page_start.items()), page_start=page_start))
-        print(f'{s0:6.2f}-{e0:6.2f} S={S} lines={len(lines)} '
-              f'pages={max(page_start) + 1}  {text}')
+                          events=events))
+        moved = [round(times[k][0], 2) for k in range(len(words))]
+        print(f'{s0:6.2f}-{e0:6.2f} S={S} lines={len(lines)} words={len(words)} '
+              f't={moved}  {text}')
     return built
 
 
@@ -201,11 +303,15 @@ def main():
     ap.add_argument('--angle', type=float, default=14.5)
     ap.add_argument('--right', type=float, default=520)
     ap.add_argument('--left', type=float, default=70)
+    ap.add_argument('--slot0', type=float, default=400)
+    ap.add_argument('--line-h', type=float, default=170)
     ap.add_argument('--hold', type=float, default=1.4)
     ap.add_argument('--fade', type=float, default=0.35)
     ap.add_argument('--pop', type=float, default=0.10)
     ap.add_argument('--fps', type=int, default=30)
     ap.add_argument('--zoom', type=float, default=1.06)
+    ap.add_argument('--end-fade', type=float, default=1.0, help='0 = keep the wall to the end')
+    ap.add_argument('--title', default='', help='small line on black at the end')
     ap.add_argument('--until', type=float, default=0.0)
     a = ap.parse_args()
 
@@ -214,8 +320,9 @@ def main():
     luma = 0.299 * bg[:, :, 0] + 0.587 * bg[:, :, 1] + 0.114 * bg[:, :, 2]
     lw = cv2.GaussianBlur(luma, (0, 0), 7)
     ref = np.median(lw[(lw > 50) & (lw < 250)])
-    shade = np.clip(lw / ref, 0.32, 1.28) ** 0.85 * 1.05
+    shade = (np.clip(lw / ref, 0.32, 1.28) ** 0.85 * 1.05).astype(np.float32)
     manmask = np.array(Image.open(a.manmask).convert('L').resize((W, H)))
+    a._shade_shape = (H, W)
 
     ff = imageio_ffmpeg.get_ffmpeg_exe()
     total = a.until
@@ -224,10 +331,19 @@ def main():
         m = re.search(r'Duration: (\d+):(\d+):([\d.]+)', r.stderr)
         if m:
             total = int(m.group(1)) * 3600 + int(m.group(2)) * 60 + float(m.group(3))
-
     cues = parse_srt(a.srt)
     total = max(total, cues[-1][1])
-    built = prep_cues(cues, a, shade, manmask, total)
+    env = load_env(a.audio) if a.audio else np.ones(10, np.float32)
+
+    a._title = None
+    if a.title:
+        m = phrase_mask(a.title, 44)
+        al = cv2.GaussianBlur(m, (0, 0), 0.4)
+        col = np.repeat(CREAM[None, None, :], al.shape[0], 0).repeat(al.shape[1], 1)
+        hh, ww = al.shape
+        a._title = (al, col, int(W / 2 - ww / 2), int(H / 2 - hh / 2 + 30))
+
+    built = prep_cues(cues, a, env, 100, total)
 
     nfr = int(round(total * a.fps))
     cmd = [ff, '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}',
@@ -245,7 +361,7 @@ def main():
     proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
                             stderr=subprocess.PIPE)
     for f in range(nfr):
-        proc.stdin.write(np.clip(render_at(f / a.fps, built, bg, a), 0, 255)
+        proc.stdin.write(np.clip(render_at(f / a.fps, built, bg, shade, a), 0, 255)
                          .astype(np.uint8).tobytes())
         if f % 300 == 0:
             print(f'  frame {f}/{nfr}', flush=True)
