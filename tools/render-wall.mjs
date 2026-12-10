@@ -19,7 +19,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
 
-import { W, H, FPS, drawFrame, nodeFonts, parseSrt, buildLayouts } from "../scene/wall-scene.js";
+import { W, H, FPS, drawFrame, nodeFonts, parseSrt, buildLayouts, makePerson } from "../scene/wall-scene.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -91,6 +91,7 @@ async function main() {
 
   const assets = {
     photo,
+    person: makePerson(ctx, photo, mask),
     cues,
     layouts: buildLayouts(ctx, cues, mask),
     fonts: nodeFonts(),

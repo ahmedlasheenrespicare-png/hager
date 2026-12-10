@@ -1,6 +1,6 @@
 /* browser glue for scene/wall.html — photo + song + SRT captions */
 
-import { W, H, FPS, drawFrame, parseSrt, buildLayouts, browserFonts, cueAt } from "./wall-scene.js";
+import { W, H, FPS, drawFrame, parseSrt, buildLayouts, makePerson, browserFonts, cueAt } from "./wall-scene.js";
 
 const $ = (id) => document.getElementById(id);
 const canvas = $("stage");
@@ -54,6 +54,7 @@ async function boot() {
 
   try {
     A.layouts = buildLayouts(ctx, A.cues, mask);
+    A.person = makePerson(ctx, A.photo, mask);
   } catch (e) {
     console.warn("layout failed", e);
   }

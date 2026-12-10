@@ -4,8 +4,13 @@
    One photo (the man leaning on the wall), the song's own audio,
    and the lyrics from scene/assets/wall.srt written where the old
    kufi mural used to be: same cream ink, same −16° slope as the
-   mural, and every word nudged into free wall so no letter is cut
-   by the man.
+   mural, and the words moving around the man instead of being
+   cut by him.
+
+   Three treatments keep the rhythm alive:
+     FLOW    – words run along the mural's slope, stepping over him
+     BIG     – a punch line blown up behind his body
+     CLUSTER – a fast line of small words bunched around him
 
    Pure Canvas2D, no DOM: the page and the offline renderer share
    this file, so the MP4 is exactly what the browser draws.
@@ -17,20 +22,26 @@ export const FPS = 30;
 
 /* the wall's own ink + a cream that reads the same on camera */
 export const INK = "#EFBA98";
+export const SHADOW = "rgba(74,8,6,0.58)"; // soft shadow, light comes from lower left
 
 /* layout of the painted lettering --------------------------------- */
 export const TILT = (-16 * Math.PI) / 180; // the mural's own slope
 export const PIVOT_X = W / 2;
-export const PIVOT_Y = 0.4 * H;          // centre line of the painted block
-export const GAP = 14;                   // breathing room around a word
-const SIZES = [104, 96, 90, 84, 78, 72, 66];
-const CELL = 12;                         // occupancy cell in the tilted frame
+export const PIVOT_Y = 0.4 * H;
+
+const GAP = 14;        // breathing room around a flowed word
+const GAP_CLUSTER = 7;
+const CELL = 12;       // occupancy cell in the tilted frame
 const U0 = 620, U1 = 620, V0 = 520, V1 = 520;
 
-export const FADE_IN = 0.12;
+/* the wall/floor line in the photo — nothing is painted on the carpet */
+const floorY = (x) => 580 + 0.28 * x;
+
+/* timing ---------------------------------------------------------- */
 export const FADE_OUT = 0.14;
-export const PAINT = 0.18;      // how long one word takes to ink in
-export const STAGGER = 0.045;   // gap between words of the same line
+export const POP = 0.1;        // one word pops in over 100 ms
+export const STAGGER = 0.03;   // words follow each other by 30 ms
+export const SLIDE = 26;       // how far a word slides out from behind him
 
 /* --- SRT ---------------------------------------------------- */
 const toSeconds = (stamp) => {
@@ -63,41 +74,47 @@ export function cueAt(t, cues) {
   for (let i = 0; i < cues.length; i++) {
     const c = cues[i];
     if (t < c.start || t >= c.end) continue;
-    const inA = Math.min(1, (t - c.start) / FADE_IN);
-    const outA = Math.min(1, (c.end - t) / FADE_OUT);
-    return { ...c, i, alpha: Math.max(0, Math.min(inA, outA)) };
+    return { ...c, i, alpha: 1 };
   }
   return null;
 }
 
-/* --- the man, as an occupancy grid in the tilted frame -------- */
+/* --- the man ------------------------------------------------- */
 const toWorld = (u, v) => {
   const c = Math.cos(TILT), s = Math.sin(TILT);
   return [PIVOT_X + u * c - v * s, PIVOT_Y + u * s + v * c];
 };
 
-/** build the "don't paint here" grid from the person mask image */
+const scratch = (ctx, w, h) => {
+  if (ctx.__scratch) return ctx.__scratch(w, h);
+  const doc = ctx.canvas.ownerDocument || document;
+  const c = doc.createElement("canvas");
+  c.width = w;
+  c.height = h;
+  return c.getContext("2d");
+};
+
+/** the photo's pixels where the man is — drawn back on top of big type */
+export function makePerson(ctx, photo, mask) {
+  if (!photo || !mask) return null;
+  const c = scratch(ctx, W, H);
+  c.clearRect(0, 0, W, H);
+  c.drawImage(photo, 0, 0, W, H);
+  c.globalCompositeOperation = "destination-in";
+  c.drawImage(mask, 0, 0, W, H);
+  c.globalCompositeOperation = "source-over";
+  return c.canvas;
+}
+
+/** build the "don't paint here" grid from the person mask */
 function occupancy(ctx, mask) {
   const GU = Math.ceil((U0 + U1) / CELL);
   const GV = Math.ceil((V0 + V1) / CELL);
   if (!mask) return new Uint8Array(GU * GV);
-
-  const off = ctx.canvas.ownerDocument
-    ? ctx.canvas.ownerDocument.createElement("canvas")
-    : null;
-  let mctx;
-  if (off) {
-    off.width = W;
-    off.height = H;
-    mctx = off.getContext("2d");
-  } else {
-    // node: the renderer hands us a scratch canvas through ctx.__scratch
-    mctx = ctx.__scratch(W, H);
-  }
-  mctx.clearRect(0, 0, W, H);
-  mctx.drawImage(mask, 0, 0, W, H);
-  const data = mctx.getImageData(0, 0, W, H).data;
-
+  const m = scratch(ctx, W, H);
+  m.clearRect(0, 0, W, H);
+  m.drawImage(mask, 0, 0, W, H);
+  const data = m.getImageData(0, 0, W, H).data;
   const grid = new Uint8Array(GU * GV);
   for (let j = 0; j < GV; j++) {
     const v = -V0 + (j + 0.5) * CELL;
@@ -121,23 +138,25 @@ function clearBox(grid, u0, v0, u1, v1) {
       if (grid[j * GU + i]) return false;
     }
   }
-  // and it has to stay inside the photo
+  // inside the photo, and above the carpet
   for (const [u, v] of [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]) {
     const [x, y] = toWorld(u, v);
-    if (x < 8 || x > W - 8 || y < 8 || y > H - 8) return false;
+    if (x < 8 || x > W - 8 || y < 8) return false;
+    if (y > floorY(x) - 10) return false;
   }
   return true;
 }
 
+/* --- layouts ------------------------------------------------ */
 /**
- * Flow one cue's words along the mural's slope: the line runs left to
- * right, and a word that would land on the man steps up or down a little
- * (still on the same slope) until it finds free wall.
+ * Flow one cue along the mural's slope: the line runs left to right and
+ * a word that would land on the man steps up or down until it finds free
+ * wall, then the rest of the line follows it.
  */
-function flow(ctx, text, size, grid, allowWrap = false) {
-  const words = text.split(/\s+/);
+function flow(ctx, cue, size, grid, gap) {
+  const words = cue.text.split(/\s+/);
   ctx.font = `700 ${size}px WallKufi`;
-  const gap = ctx.measureText(" ").width * 0.9;
+  const space = ctx.measureText(" ").width * 0.9;
   const widths = words.map((w) => ctx.measureText(w).width);
   const lh = size * 1.34;
   const half = size * 0.46;
@@ -145,67 +164,99 @@ function flow(ctx, text, size, grid, allowWrap = false) {
 
   const boxes = [];
   const placed = [];
-  let v = 0;          // the line's current height — it stays where the last word went
+  let v = 0;
   let cursor = -U0;
 
   for (let i = 0; i < widths.length; i++) {
     const w = widths[i];
     let done = false;
-    const attempts = allowWrap ? 2 : 1;
-    for (let attempt = 0; attempt < attempts && !done; attempt++) {
-      for (const dy of steps) {
-        const vv = v + dy;
-        for (let u = Math.max(-U0, cursor); u + w <= U1; u += CELL) {
-          if (!clearBox(grid, u - GAP, vv - half, u + w + GAP, vv + half)) continue;
-          if (boxes.some((b) => u - GAP < b[2] && u + w + GAP > b[0] && vv - half < b[3] && vv + half > b[1])) continue;
-          placed.push({ word: words[i], u, v: vv });
-          boxes.push([u - GAP, vv - half, u + w + GAP, vv + half]);
-          cursor = u + w + gap;
-          v = vv;                    // follow the word, so the line reads on
-          done = true;
-          break;
-        }
-        if (done) break;
+    for (const dy of steps) {
+      const vv = v + dy;
+      for (let u = Math.max(-U0, cursor); u + w <= U1; u += CELL) {
+        if (!clearBox(grid, u - gap, vv - half, u + w + gap, vv + half)) continue;
+        if (boxes.some((b) => u - gap < b[2] && u + w + gap > b[0] && vv - half < b[3] && vv + half > b[1])) continue;
+        placed.push({ word: words[i], u, v: vv });
+        boxes.push([u - gap, vv - half, u + w + gap, vv + half]);
+        cursor = u + w + space;
+        v = vv;
+        done = true;
+        break;
       }
-      if (!done && allowWrap) { v += lh; cursor = -U0; }   // last resort: wrap down
+      if (done) break;
     }
     if (!done) return null;
   }
-  return { size, placed };
+  return { mood: gap < GAP ? "cluster" : "flow", size, placed };
+}
+
+/** a punch line, blown up and sitting behind his body */
+function big(ctx, cue) {
+  const words = cue.text.split(/\s+/);
+  let size = 210;
+  ctx.font = `700 ${size}px WallKufi`;
+  const w = ctx.measureText(cue.text).width;
+  const maxW = W * 0.88;
+  if (w > maxW) size = Math.floor((size * maxW) / w);
+  ctx.font = `700 ${size}px WallKufi`;
+  return {
+    mood: "big",
+    size,
+    placed: [{ word: cue.text, u: -ctx.measureText(cue.text).width / 2, v: 0, behind: true }],
+  };
 }
 
 /**
  * Pre-compute the painted layout of every cue (once).
  * @param {CanvasRenderingContext2D} ctx  any 2D context, W×H
  * @param {Array} cues  from parseSrt()
- * @param {any} mask    the person mask image
+ * @param {any} mask    the man mask image
  */
 export function buildLayouts(ctx, cues, mask) {
   const grid = occupancy(ctx, mask);
-  const prevFont = ctx.font;
   const out = [];
   for (const cue of cues) {
-    let best = null;
-    for (const size of SIZES) {
-      best = flow(ctx, cue.text, size, grid, false);
-      if (best) break;
+    const words = cue.text.trim().split(/\s+/);
+    let lay = null;
+
+    // short, punchy lines get the big treatment behind him
+    if (words.length <= 2) lay = big(ctx, cue);
+
+    if (!lay) {
+      const sizes = words.length >= 4 ? [90, 84, 78, 72, 66, 60, 54] : [104, 96, 90, 84, 78, 72, 66];
+      const gap = words.length >= 4 ? GAP_CLUSTER : GAP;
+      for (const size of sizes) {
+        lay = flow(ctx, cue, size, grid, gap);
+        if (lay) break;
+      }
     }
-    // nothing fitted on one line — allow the cue to wrap
-    if (!best) best = flow(ctx, cue.text, SIZES[SIZES.length - 1], grid, true);
-    out.push(best);
+    out.push(lay);
   }
-  ctx.font = prevFont;
   return out;
 }
 
-/* --- frame -------------------------------------------------- */
+/* --- drawing ------------------------------------------------ */
+function inkWord(ctx, word, x, y, px, alpha) {
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = SHADOW;
+  ctx.shadowBlur = 8 * px;
+  ctx.shadowOffsetX = 11 * px;
+  ctx.shadowOffsetY = -7 * px;
+  ctx.fillText(word, x, y);
+  // hand-painted uneven edge (no shadow on these, they sit in the ink)
+  ctx.shadowColor = "transparent";
+  ctx.globalAlpha = alpha * 0.55;
+  ctx.fillText(word, x + 1.4 * px, y - 1.1 * px);
+  ctx.globalAlpha = alpha * 0.4;
+  ctx.fillText(word, x - 1.2 * px, y + 1.3 * px);
+}
+
 /**
  * @param {CanvasRenderingContext2D} ctx
  * @param {number} t  seconds
- * @param {{photo:any, cues:Array, layouts:Array, fonts:any, dur:number}} A
+ * @param {{photo:any, person:any, cues:Array, layouts:Array, dur:number}} A
  */
 export function drawFrame(ctx, t, A) {
-  const { photo, cues = [], layouts = [], dur = 62 } = A;
+  const { photo, person, cues = [], layouts = [], dur = 26 } = A;
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -218,39 +269,46 @@ export function drawFrame(ctx, t, A) {
 
   const cue = cueAt(t, cues);
   const lay = cue && layouts[cue.i];
+  let drewBehind = false;
+
   if (lay) {
-    ctx.save();
-    ctx.translate(PIVOT_X, PIVOT_Y);
-    ctx.rotate(TILT);
-    ctx.font = `700 ${lay.size}px WallKufi`;
-    ctx.textAlign = "left";
-    ctx.textBaseline = "middle";
-    ctx.direction = "ltr";
-    ctx.fillStyle = INK;
     const outA = Math.min(1, Math.max(0, (cue.end - t) / FADE_OUT));
-    lay.placed.forEach((p, k) => {
-      // words ink in one after another, like a brush laying paint
-      const d = t - cue.start - k * STAGGER;
-      const a = Math.max(0, Math.min(1, d / PAINT)) * outA;
-      if (a <= 0) return;
-      const sc = 0.94 + 0.06 * Math.min(1, Math.max(0, d / PAINT));
+    const paint = (px) => {
       ctx.save();
-      ctx.translate(p.u, p.v);
-      ctx.scale(sc, sc);
-      ctx.globalAlpha = a;
-      ctx.fillText(p.word, 0, 0);
-      // painted, slightly uneven edge
-      ctx.globalAlpha = a * 0.55;
-      ctx.fillText(p.word, 1.4, -1.1);
-      ctx.globalAlpha = a * 0.4;
-      ctx.fillText(p.word, -1.2, 1.3);
+      ctx.translate(PIVOT_X, PIVOT_Y);
+      ctx.rotate(TILT);
+      ctx.font = `700 ${lay.size}px WallKufi`;
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.direction = "ltr";
+      ctx.fillStyle = INK;
+      lay.placed.forEach((p, k) => {
+        const d = t - cue.start - k * STAGGER;
+        if (d < 0) return;
+        const e = Math.min(1, d / POP);
+        const alpha = e * outA;
+        // pop: a touch oversized, snapping back; slides out from behind him
+        const scale = 1 + 0.16 * (1 - e) * (1 - e);
+        const dir = p.u + ctx.measureText(p.word).width / 2 < 0 ? 1 : -1;
+        const slide = dir * SLIDE * (1 - e) * px;
+        ctx.save();
+        ctx.translate(p.u + slide, p.v);
+        ctx.scale(scale, scale);
+        inkWord(ctx, p.word, 0, 0, px, alpha);
+        ctx.restore();
+      });
       ctx.restore();
-    });
-    ctx.restore();
+    };
+
+    if (lay.mood === "big" && person) {
+      paint(1);                       // huge type first…
+      ctx.drawImage(person, 0, 0, W, H); // …then the man stands in front of it
+      drewBehind = true;
+    } else paint(1);
   }
 
   // gentle fade in / out of the whole clip
-  const fade = Math.min(1, t / 0.5) * Math.min(1, Math.max(0, (dur - t) / 0.6));
+  const fade = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (dur - t) / 0.5));
   if (fade < 1) {
     ctx.save();
     ctx.globalAlpha = 1 - fade;
@@ -259,6 +317,7 @@ export function drawFrame(ctx, t, A) {
     ctx.restore();
   }
   ctx.restore();
+  return drewBehind;
 }
 
 /* --- fonts -------------------------------------------------- */
