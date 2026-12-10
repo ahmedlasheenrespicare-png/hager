@@ -90,6 +90,31 @@ ffmpeg -ss 10.30 -t 15.30 -i scene/assets/wall-quote.mp4 \
 (`GOBO_ALPHA`)، و**غبار بيسبح في الضوء** (`DUST_COUNT`, `DUST_ALPHA`) — كله خافت
 عن قصد. صورة المعاينة المقارنة: `wall-fx-preview.jpg`.
 
+### الفيديو الأصلي على الحيطة
+
+الأغنية الأصلية (`scene/assets/song-source.mp4`، 62 ث / 576×1024) بتتعرض على
+الحيطة كلها كأنها **إسقاط ضوء على الجبس**: لونها بيتحوّل لتدرّج الحيطة، وحيود
+الحواف بتختفي بـ `wall-projection-mask.png`، وعلامة تيك توك بتتقص بره الكادر.
+
+الطبقة بتُخبز مرة واحدة في `wall-projection.mp4` (1120×944، 24fps، 25.6 ث):
+
+```bash
+ffmpeg -i scene/assets/song-source.mp4 \
+  -loop 1 -i scene/assets/wall-clean.jpg \
+  -loop 1 -i scene/assets/wall-projection-mask.png \
+  -filter_complex "[0:v]crop=435:367:65:340,scale=1120:944,hue=s=0,eq=contrast=1.15,\
+    lutrgb=r='min(255,val*0.88+116)':g='min(255,val*0.88+116)':b='min(255,val*0.88+116)'[g];\
+    [1:v]scale=1120:944[wall];[wall][g]blend=all_mode=multiply:shortest=1[proj];\
+    [proj][2:v]alphamerge[projm];[1:v]scale=1120:944[wall2];\
+    [wall2][projm]overlay=format=auto" \
+  -t 25.6 -r 24 -c:v libx264 -preset slow -crf 20 -pix_fmt yuv420p \
+  scene/assets/wall-projection.mp4
+```
+
+المُصدّر بيقرا الفريمات من الملف ده ويحطّها مكان الصورة (الكلام والراجل فوقها)،
+والصفحة بتشغّلها كـ`<video>` متزامن مع الصوت. تقدر ترجع للحيطة النضيفة بالفلاج
+`--no-projection`.
+
 مخرجات إضافية: `wall-quote-vertical.mp4` (1080×1920، 15.3 ث)، `wall-cover-01..03.jpg`
 (1080×1350 للبوستات)، و`reel-caption.txt` (كابشن + هاشتاجات جاهزة).
 الصوت المستخدم `wall-audio-mix.m4a` — نفس الصوت الأصلي + ضربة sub خفيفة على

@@ -15,6 +15,7 @@
 
 import { spawn } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { createCanvas, loadImage, GlobalFonts } from "@napi-rs/canvas";
@@ -35,6 +36,7 @@ const PHOTO = path.resolve(ROOT, "scene/assets/wall-clean.jpg");
 const AUDIO = path.resolve(ROOT, "scene/assets/wall-audio-mix.m4a");
 const SRT = path.resolve(ROOT, "scene/assets/wall.srt");
 const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
+const PROJECTION = path.resolve(ROOT, "scene/assets/wall-projection.mp4");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
 const POSTER = path.resolve(ROOT, "scene/assets/wall-poster.jpg");
 const STILLS = flag("stills", "");
@@ -73,6 +75,36 @@ function registerFonts() {
   GlobalFonts.registerFromPath(path.join(dir, "wall-kufi-700.woff2"), "WallKufi");
 }
 
+
+/** stream decoded frames out of a video at the scene's size / rate */
+function videoFrames(file, from = 0) {
+  const size = W * H * 4;
+  const args = ["-v", "quiet", "-ss", String(from), "-i", file, "-f", "rawvideo", "-pix_fmt", "rgba", "-r", String(FPS), "-"];
+  const p = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "ignore"] });
+  let buf = Buffer.alloc(0);
+  const queue = [];
+  const waiting = [];
+  let ended = false;
+  p.stdout.on("data", (d) => {
+    buf = Buffer.concat([buf, d]);
+    while (buf.length >= size) {
+      const frame = Buffer.from(buf.subarray(0, size));
+      buf = buf.subarray(size);
+      if (waiting.length) waiting.shift()(frame);
+      else queue.push(frame);
+    }
+  });
+  p.on("close", () => {
+    ended = true;
+    while (waiting.length) waiting.shift()(null);
+  });
+  return () => new Promise((resolve) => {
+    if (queue.length) return resolve(queue.shift());
+    if (ended) return resolve(null);
+    waiting.push(resolve);
+  });
+}
+
 async function main() {
   registerFonts();
   const photo = await loadImage(PHOTO);
@@ -89,8 +121,14 @@ async function main() {
   const ctx = canvas.getContext("2d");
   ctx.__scratch = (w, h) => createCanvas(w, h).getContext("2d");
 
+  const useProjection = existsSync(PROJECTION) && !flag("no-projection", "");
+  const projCanvas = useProjection ? createCanvas(W, H) : null;
+  const projCtx = projCanvas ? projCanvas.getContext("2d") : null;
+  const projImage = projCtx ? projCtx.createImageData(W, H) : null;
+  const nextProj = useProjection ? videoFrames(PROJECTION, from) : null;
+
   const assets = {
-    photo,
+    photo: projCanvas || photo,
     person: makePerson(ctx, photo, mask),
     cues,
     layouts: buildLayouts(ctx, cues),
@@ -102,7 +140,18 @@ async function main() {
   if (STILLS) {
     const times = STILLS.split(",").map(Number).filter(Number.isFinite);
     await mkdir("/tmp/wall-stills", { recursive: true });
+    let frameNo = 0;
     for (const t of times) {
+      if (useProjection) {
+        const want = Math.round(t * FPS);
+        while (frameNo <= want) {
+          const raw = await nextProj();
+          if (!raw) break;
+          projImage.data.set(new Uint8Array(raw.buffer, raw.byteOffset, raw.length));
+          projCtx.putImageData(projImage, 0, 0);
+          frameNo += 1;
+        }
+      }
       drawFrame(ctx, t, assets);
       const file = `/tmp/wall-stills/t${t.toFixed(2)}.png`;
       await writeFile(file, canvas.toBuffer("image/png"));
@@ -133,28 +182,38 @@ async function main() {
     stdin: (pipe) =>
       new Promise((resolve, reject) => {
         pipe.on("error", reject);
-        let i = 0;
-        const writeFrame = () => {
-          while (i < frames) {
+        pipe.on("finish", resolve);
+        (async () => {
+          for (let i = 0; i < frames; i++) {
             const t = from + i / FPS;
+            if (useProjection) {
+              const raw = await nextProj();
+              if (raw) {
+                projImage.data.set(new Uint8Array(raw.buffer, raw.byteOffset, raw.length));
+                projCtx.putImageData(projImage, 0, 0);
+              }
+            }
             drawFrame(ctx, t, assets);
             const buf = Buffer.from(ctx.getImageData(0, 0, W, H).data.buffer);
-            i += 1;
             if (i % 120 === 0) process.stdout.write(`\r  ${Math.round((i / frames) * 100)}%`);
-            if (!pipe.write(buf)) {
-              pipe.once("drain", writeFrame);
-              return;
-            }
+            if (!pipe.write(buf)) await new Promise((r) => pipe.once("drain", r));
           }
           pipe.end();
-        };
-        writeFrame();
-        pipe.on("finish", resolve);
+        })().catch(reject);
       }),
   });
 
   // poster
-  drawFrame(ctx, Math.max(from, cues.length ? cues[Math.floor(cues.length / 2)].start + 0.3 : 1), assets);
+  const posterT = Math.max(from, cues.length ? cues[Math.floor(cues.length / 2)].start + 0.3 : 1);
+  if (useProjection) {
+    const grab = videoFrames(PROJECTION, posterT);
+    const raw = await grab();
+    if (raw) {
+      projImage.data.set(new Uint8Array(raw.buffer, raw.byteOffset, raw.length));
+      projCtx.putImageData(projImage, 0, 0);
+    }
+  }
+  drawFrame(ctx, posterT, assets);
   await writeFile(POSTER, canvas.toBuffer("image/jpeg", 90));
 
   console.log(`\n✓ ${path.relative(ROOT, OUT)}`);

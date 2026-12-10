@@ -10,6 +10,15 @@ const seek = $("seek");
 const playBtn = $("play");
 const cur = $("cur");
 
+// the wall with the song's own video projected on it (baked by the renderer)
+const proj = document.createElement("video");
+proj.src = "./assets/wall-projection.mp4";
+proj.muted = true;
+proj.playsInline = true;
+proj.loop = true;
+proj.preload = "auto";
+let cleanPhoto = null;
+
 const A = {
   photo: null,
   cues: [],
@@ -30,6 +39,7 @@ async function boot() {
     const img = new Image();
     img.src = "./assets/wall-clean.jpg";
     await img.decode();
+    cleanPhoto = img;
     A.photo = img;
   } catch {}
 
@@ -71,7 +81,14 @@ async function boot() {
   let playing = false;
 
   const draw = () => {
-    drawFrame(ctx, song.currentTime || 0, A);
+    const t = song.currentTime || 0;
+    if (proj.readyState >= 2) {
+      A.photo = proj;
+      if (Math.abs(proj.currentTime - t) > 0.2) proj.currentTime = Math.min(t, proj.duration || t);
+    } else {
+      A.photo = cleanPhoto;
+    }
+    drawFrame(ctx, t, A);
     seek.value = String(song.currentTime || 0);
     cur.textContent = fmt(song.currentTime || 0);
   };
@@ -84,11 +101,13 @@ async function boot() {
   playBtn.addEventListener("click", async () => {
     if (playing) {
       song.pause();
+      proj.pause();
       playing = false;
       playBtn.textContent = "▶ تشغيل";
     } else {
       try {
         await song.play();
+        proj.play().catch(() => {});
         playing = true;
         playBtn.textContent = "⏸ إيقاف مؤقت";
       } catch {}
