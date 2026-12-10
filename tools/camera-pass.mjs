@@ -39,6 +39,14 @@ const SHAKE_DEG = Number(flag("shake-deg", "0.18"));
 const SHAKE_DECAY = 0.09;
 const PULL = (flag("pull", "") || "").split(",").map(Number).filter(Number.isFinite);
 const CRF = flag("crf", "20");
+/* the "life" layer — all optional, all in source pixels/degrees */
+const BREATH = Number(flag("breath", "0"));      // px of continuous handheld drift
+const PUNCH = Number(flag("punch", "0"));        // zoom bump on every beat
+const STEP_EVERY = Number(flag("steps", "0"));   // reframe every N beats (0 = off)
+const STEP_ZOOM = Number(flag("step-zoom", "0.01"));
+const STEP_PAN = Number(flag("step-pan", "8"));
+const VIGNETTE = Number(flag("vignette", "0"));  // 0…1 corner darkness
+const GRAIN = Number(flag("grain", "0"));        // 0…1 fine grain
 
 /* the source geometry, read from ffmpeg's banner */
 function probe(file) {
@@ -69,6 +77,9 @@ const smooth = (x) => {
 
 function makeCamera(dur, scalePx) {
   const px = (v) => v * scalePx;
+  /* a small deterministic set of reframe targets, cycled per phrase */
+  const ZT = [0, STEP_ZOOM * 0.8, -STEP_ZOOM * 0.45, STEP_ZOOM * 1.25];
+  const PT = [0, STEP_PAN, -STEP_PAN * 0.7, STEP_PAN * 0.45];
   return (t) => {
     const p = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
     let zoom = ZOOM_FROM + (ZOOM_TO - ZOOM_FROM) * smooth(p);
@@ -76,22 +87,46 @@ function makeCamera(dur, scalePx) {
       const k = smooth((t - PULL[0]) / Math.max(0.2, PULL[1] - PULL[0]));
       zoom = ZOOM_TO + (1.02 - ZOOM_TO) * k;
     }
-    let roll = (ROLL_DEG * Math.PI) / 180 * Math.sin(p * Math.PI * 2);
+    const roll = (ROLL_DEG * Math.PI) / 180 * Math.sin(p * Math.PI * 2);
+    let rollAdd = 0;
     let dx = px(PAN) * (smooth(p) - 0.5);
     let dy = 0;
+
     let idx = -1;
     for (let i = 0; i < BEATS.length; i++) if (BEATS[i] <= t + 1e-6) idx = i;
+
+    /* 1 · handheld breath: two slow sines, never repeats exactly */
+    if (BREATH) {
+      dx += px(BREATH) * (0.62 * Math.sin(2 * Math.PI * 0.23 * t + 1.1) + 0.38 * Math.sin(2 * Math.PI * 0.61 * t + 0.4));
+      dy += px(BREATH) * (0.58 * Math.sin(2 * Math.PI * 0.19 * t + 2.7) + 0.42 * Math.sin(2 * Math.PI * 0.53 * t + 1.9));
+      rollAdd += ((0.10 * Math.PI) / 180) * Math.sin(2 * Math.PI * 0.13 * t + 0.8) * (BREATH / 2);
+    }
+
+    /* 2 · beat shake + zoom punch */
     if (idx >= 0) {
       const d = t - BEATS[idx];
       if (d < 0.32) {
         const k = Math.exp(-d / SHAKE_DECAY);
         dx += px(SHAKE_PX) * k * Math.cos(idx * 2.4);
         dy += px(SHAKE_PX) * k * Math.sin(idx * 1.7);
-        roll += ((SHAKE_DEG * Math.PI) / 180) * k * Math.sin(idx * 3.1);
+        rollAdd += ((SHAKE_DEG * Math.PI) / 180) * k * Math.sin(idx * 3.1);
         zoom += 0.004 * k;
       }
+      if (PUNCH) zoom += PUNCH * Math.exp(-Math.max(0, d) / 0.16);
     }
-    return { zoom, roll, dx, dy };
+
+    /* 3 · reframe: every N beats the framing settles a little elsewhere */
+    if (STEP_EVERY > 0 && idx >= 0) {
+      const phrase = Math.floor(idx / STEP_EVERY);
+      const at = phrase * STEP_EVERY;
+      const k = smooth((t - BEATS[at]) / 0.55);
+      const cur = ((phrase % 4) + 4) % 4;
+      const prev = ((cur - 1) + 4) % 4;
+      zoom += ZT[prev] + (ZT[cur] - ZT[prev]) * k;
+      dx += px(PT[prev] + (PT[cur] - PT[prev]) * k);
+    }
+
+    return { zoom, roll: roll + rollAdd, dx, dy };
   };
 }
 
@@ -194,6 +229,26 @@ async function main() {
   const img = ctx.createImageData(w, h);
   const cam = makeCamera(dur, w / 1120);
 
+  /* soft corner falloff that breathes, and a cheap grain tile */
+  const vig = createCanvas(w, h);
+  const vctx = vig.getContext("2d");
+  let noiseTiles = null;
+  if (GRAIN) {
+    noiseTiles = [];
+    for (let n = 0; n < 3; n++) {
+      const t = createCanvas(256, 256);
+      const tc = t.getContext("2d");
+      const id = tc.createImageData(256, 256);
+      for (let i = 0; i < id.data.length; i += 4) {
+        const v = 128 + (Math.random() - 0.5) * 120;
+        id.data[i] = id.data[i + 1] = id.data[i + 2] = v;
+        id.data[i + 3] = 255;
+      }
+      tc.putImageData(id, 0, 0);
+      noiseTiles.push(t);
+    }
+  }
+
   const enc = encoder(OUT, w, h, fps, IN, dur);
   const pipe = enc.stdin;
 
@@ -216,6 +271,27 @@ async function main() {
     ctx.translate(-w / 2 + c.dx, -h / 2 + c.dy);
     ctx.drawImage(src, 0, 0, w, h);
     ctx.restore();
+
+    if (VIGNETTE) {
+      const breathe = 0.88 + 0.12 * Math.sin(2 * Math.PI * 0.085 * t + 0.5);
+      vctx.clearRect(0, 0, w, h);
+      const g = vctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.30, w / 2, h / 2, Math.max(w, h) * 0.78);
+      g.addColorStop(0, "rgba(0,0,0,0)");
+      g.addColorStop(1, `rgba(0,0,0,${(VIGNETTE * breathe).toFixed(3)})`);
+      vctx.fillStyle = g;
+      vctx.fillRect(0, 0, w, h);
+      ctx.drawImage(vig, 0, 0);
+    }
+    if (noiseTiles) {
+      ctx.save();
+      ctx.globalAlpha = GRAIN * 0.5;
+      ctx.globalCompositeOperation = "overlay";
+      const tile = noiseTiles[i % noiseTiles.length];
+      const ox = (i * 37) % 256;
+      const oy = (i * 53) % 256;
+      for (let y = -oy; y < h; y += 256) for (let x = -ox; x < w; x += 256) ctx.drawImage(tile, x, y);
+      ctx.restore();
+    }
 
     const buf = Buffer.from(ctx.getImageData(0, 0, w, h).data.buffer);
     if (i % 150 === 0) process.stdout.write(`\r  ${Math.round((i / framesN) * 100)}%`);
