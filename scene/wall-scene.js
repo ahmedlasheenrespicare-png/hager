@@ -50,6 +50,11 @@ export const FIT_MIN = Number(ENV.WALL_FIT_MIN) || 54;
 export const FIT_LINES = Number(ENV.WALL_FIT_LINES) || 2;
 export const ANCHOR_Y = Number(ENV.WALL_ANCHOR_Y) || 0.22; // auto-fit blocks sit high on the wall
 
+/* words land one by one, like the voice; and a line lingers through a
+   short silence instead of blinking out */
+export const WORD_REVEAL = ENV.WALL_WORDS === "1";
+export const HOLD_MAX = Number(ENV.WALL_HOLD) || 1.4;
+
 /* camera ----------------------------------------------------------- */
 /* slow push-in, a slow tilt left→right, and a shake on every bass hit */
 export const BEATS = envList(ENV.WALL_BEATS) || [0.02, 1.52, 1.81, 2.19, 2.92, 3.97, 4.31, 5.37, 5.71, 6.77, 7.11, 7.82, 8.22, 8.51, 9.56, 9.91, 10.37, 12.03, 12.7, 14.1, 15.16, 15.5, 16.25, 16.9, 17.64, 17.95, 18.3, 19.7, 20.46, 20.75, 21.1, 22.5, 23.84, 25.29];
@@ -219,7 +224,29 @@ export function buildLayouts(ctx, cues) {
     const dv = -sx * sn + sy * c;
     placed = placed.map((p) => ({ ...p, u: p.u + du, v: p.v + dv }));
 
-    return { size, lines, placed, rtl };
+    // split every line into words with an estimated time for each
+    const spaceW = ctx.measureText(" ").width;
+    const flat = [];
+    for (const p of placed) {
+      const parts = p.text.split(/\s+/).filter(Boolean);
+      const widths = parts.map((w) => ctx.measureText(w).width);
+      const lineW = widths.reduce((a, b) => a + b, 0) + spaceW * (parts.length - 1);
+      let cursor = 0;
+      parts.forEach((word, wi) => {
+        const left = lineW - (cursor + widths[wi]);
+        flat.push({ text: word, u: p.u + left, v: p.v, weight: word.length + 1.2 });
+        cursor += widths[wi] + spaceW;
+      });
+    }
+    const total = flat.reduce((a, w) => a + w.weight, 0) || 1;
+    let acc = 0;
+    for (const w of flat) {
+      w.t0 = cue.start + ((cue.end - cue.start) * acc) / total;
+      acc += w.weight;
+      w.t1 = cue.start + ((cue.end - cue.start) * acc) / total;
+    }
+
+    return { size, lines, placed, rtl, words: flat };
   });
 }
 
@@ -389,6 +416,21 @@ function drawDust(ctx, t) {
   ctx.restore();
 }
 
+/* --- holds --------------------------------------------------- */
+const holdCache = new WeakMap();
+/** keep a line on the wall through a short silence (max `maxHold` s) */
+function withHolds(cues, maxHold) {
+  const hit = holdCache.get(cues);
+  if (hit && hit.maxHold === maxHold) return hit.cues;
+  const out = cues.map((c, i) => {
+    const next = cues[i + 1];
+    const end = next ? Math.min(next.start - 0.05, c.end + maxHold) : c.end;
+    return end > c.end + 0.01 ? { ...c, end } : c;
+  });
+  holdCache.set(cues, { maxHold, cues: out });
+  return out;
+}
+
 /* --- painted ink -------------------------------------------- */
 /* the wall's own plaster noise, turned into a fill so the letters
    are never flat cream — they look brushed onto the wall */
@@ -434,6 +476,29 @@ function inkPattern(ctx) {
 }
 
 /* --- drawing ------------------------------------------------ */
+/** one word of the phrase — the word being spoken gets warmer */
+function inkWord(ctx, text, alpha, pat, hot) {
+  ctx.fillStyle = hot ? "#FFD9BE" : INK;
+  ctx.globalAlpha = alpha;
+  ctx.shadowColor = SHADOW;
+  ctx.shadowBlur = SHADOW_BLUR;
+  ctx.shadowOffsetX = SHADOW_DX;
+  ctx.shadowOffsetY = SHADOW_DY;
+  ctx.fillText(text, 0, 0);
+  ctx.shadowColor = "transparent";
+  ctx.globalAlpha = alpha * 0.5;
+  ctx.fillText(text, 1.3, -1.0);
+  if (pat) {
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = alpha * 0.55;
+    ctx.fillStyle = pat;
+    ctx.fillText(text, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = INK;
+}
+
 function inkLine(ctx, text, x, y, alpha, pat) {
   ctx.globalAlpha = alpha;
   ctx.shadowColor = SHADOW;
@@ -466,7 +531,8 @@ function inkLine(ctx, text, x, y, alpha, pat) {
  * @param {{photo:any, person:any, cues:Array, layouts:Array, dur:number}} A
  */
 export function drawFrame(ctx, t, A) {
-  const { photo, person, cues = [], layouts = [], dur = 26 } = A;
+  const { photo, person, layouts = [], dur = 26 } = A;
+  const cues = withHolds(A.cues || [], HOLD_MAX);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
@@ -504,20 +570,36 @@ export function drawFrame(ctx, t, A) {
     ctx.textBaseline = "middle";
     ctx.direction = lay.rtl ? "rtl" : "ltr";
     ctx.fillStyle = INK;
-    lay.placed.forEach((p, k) => {
-      const d = t - cue.start - k * STAGGER;
-      if (d < 0) return;
-      const e = Math.min(1, d / POP);
-      const alpha = e * outA;
-      // pop: a touch oversized, snapping back; slides out from behind him
-      const scale = 1 + 0.14 * (1 - e) * (1 - e);
-      const dir = p.u + ctx.measureText(p.text).width / 2 < 0 ? 1 : -1;
-      ctx.save();
-      ctx.translate(p.u + dir * SLIDE * (1 - e), p.v);
-      ctx.scale(scale, scale);
-      inkLine(ctx, p.text, 0, 0, alpha, pat);
-      ctx.restore();
-    });
+    if (WORD_REVEAL && lay.words) {
+      // each word lands with the voice, and glows while it is spoken
+      for (const w of lay.words) {
+        if (t < w.t0) continue;
+        const e = Math.min(1, (t - w.t0) / POP);
+        const alpha = e * outA;
+        const scale = 1 + 0.16 * (1 - e) * (1 - e);
+        const hot = t < w.t1 ? 1 : 0;
+        ctx.save();
+        ctx.translate(w.u, w.v);
+        ctx.scale(scale, scale);
+        inkWord(ctx, w.text, alpha, pat, hot);
+        ctx.restore();
+      }
+    } else {
+      lay.placed.forEach((p, k) => {
+        const d = t - cue.start - k * STAGGER;
+        if (d < 0) return;
+        const e = Math.min(1, d / POP);
+        const alpha = e * outA;
+        // pop: a touch oversized, snapping back; slides out from behind him
+        const scale = 1 + 0.14 * (1 - e) * (1 - e);
+        const dir = p.u + ctx.measureText(p.text).width / 2 < 0 ? 1 : -1;
+        ctx.save();
+        ctx.translate(p.u + dir * SLIDE * (1 - e), p.v);
+        ctx.scale(scale, scale);
+        inkLine(ctx, p.text, 0, 0, alpha, pat);
+        ctx.restore();
+      });
+    }
     ctx.restore();
 
     // bass pulse: a warm light breathing behind him
