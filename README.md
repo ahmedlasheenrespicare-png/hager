@@ -177,6 +177,8 @@ node tools/camera-pass.mjs --in clip.mp4 --out clip-cam.mp4   --beats 1.69,2.41,
 | `--grain 0.12` | حبيبات فيلم ناعمة |
 
 نسختين جاهزين: `wall-poem-v5-life-a.mp4` (خفيف) و`wall-poem-v5-life-b.mp4` (متحرك أكتر).
+اتطبقت على v5 وعلى v7: `wall-poem-v5-cam.mp4`, `wall-poem-v5-life-a/b.mp4`,
+`wall-poem-v7-cam.mp4` (+ نسخة رأسية لكل واحد).
 
 
 الناتج: `wall-poem-v5-cam.mp4` + نسخته الرأسية `wall-poem-v5-cam-vertical.mp4`.
