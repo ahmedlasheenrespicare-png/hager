@@ -248,20 +248,21 @@ def cam_matrix(z, W, H, dx=0.0, dy=0.0):
     return np.array([[z, 0, cx - z * cx + dx], [0, z, cy - z * cy + dy]], np.float32)
 
 
-def refine_man_mask(bg, fat, th=74.0):
-    """Pull the fat mask back onto the real silhouette (skin/tweed/cream are far
-    less "red" than the wall) so a parallax shift never reveals plate pixels
-    inside his body and vice-versa."""
+def refine_man_mask(bg, fat, th=1.50):
+    """Pull the fat mask back onto the real silhouette. Redness ratio R/(G+B)
+    separates him (skin, tweed, cream shirt: <1.2) from the wall and its cast
+    shadow (>=1.7), so face and hair stay inside while the wall stays out."""
     from scipy import ndimage
     fat = fat > 127
-    rd = bg[:, :, 0] - 0.5 * (bg[:, :, 1] + bg[:, :, 2])
-    m = (rd < th) & fat
-    m = ndimage.binary_closing(m, np.ones((5, 5)))
-    m = ndimage.binary_fill_holes(m)
+    rr = bg[:, :, 0] / (bg[:, :, 1] + bg[:, :, 2] + 2.0)
+    m = (rr < th) & fat
+    m = ndimage.binary_fill_holes(ndimage.binary_closing(m, np.ones((5, 5))))
     lab, n = ndimage.label(m)
     if n:
         k = 1 + int(np.argmax(ndimage.sum(m, lab, range(1, n + 1))))
         m = lab == k
+    m = ndimage.binary_dilation(m, np.ones((7, 7)))
+    m = ndimage.binary_fill_holes(ndimage.binary_closing(m, np.ones((9, 9))))
     return (m.astype(np.uint8) * 255)
 
 
