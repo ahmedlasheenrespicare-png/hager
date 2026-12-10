@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>الفيديو — نسختين</title>
+<style>
+  :root { color-scheme: dark; }
+  body {
+    margin: 0; min-height: 100vh; background: #160b09; color: #ecdec3;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 22px;
+  }
+  h1 { font-size: 18px; font-weight: 600; letter-spacing: .3px; margin: 4px 0 0; color: #f3e6cc; }
+  .row { display: flex; gap: 18px; flex-wrap: wrap; justify-content: center; }
+  .card { background: #1f100d; border: 1px solid #3a201a; border-radius: 14px; padding: 12px; }
+  .card h2 { font-size: 13px; font-weight: 500; margin: 0 0 8px; color: #c9b48f; text-align: center; }
+  video { display: block; border-radius: 10px; background: #000; width: min(46vw, 340px); }
+  a { color: #f0c987; }
+  .links { font-size: 12px; text-align: center; margin-top: 6px; }
+</style>
+</head>
+<body>
+  <h1>وبتسأليني مت ليه؟ — نسختين للترجمة</h1>
+  <div class="row">
+    <div class="card">
+      <h2>نضيفة (أوضح قراءة)</h2>
+      <video src="/poem-subtitled.mp4" controls playsinline preload="metadata"></video>
+      <div class="links"><a href="/poem-subtitled.mp4" download>تحميل</a></div>
+    </div>
+    <div class="card">
+      <h2>بكشيدة أطول (أقرب للمورال)</h2>
+      <video src="/poem-subtitled-kashida.mp4" controls playsinline preload="metadata"></video>
+      <div class="links"><a href="/poem-subtitled-kashida.mp4" download>تحميل</a></div>
+    </div>
+  </div>
+</body>
+</html>
