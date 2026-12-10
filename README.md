@@ -66,10 +66,13 @@ node tools/render-wall.mjs --start 43 --end 58   # مقطع
 بيتقص من فوق الحروف فالكلام بيمشي ورا جسمه زي الدهان الأصلي.
 
 ```bash
-node tools/render-wall.mjs                      # النسخة الكبيرة (172px)
-WALL_SIZE=100 WALL_WRAP=0.32 node tools/render-wall.mjs \
-  --out scene/assets/wall-quote-readable.mp4    # نسخة أصغر وكل الكلام مقروء
+node tools/render-wall.mjs                              # الفيديو (25.6 ث)
+node tools/render-wall.mjs --end 62                     # الأغنية كاملة
+node tools/render-wall.mjs --stills 7.4,12.5            # لقطات
 ```
+
+على الفيديو كمان: كاميرا (زوم 5.5% + ميلان ±0.5° + هزة 8px على 34 ضربة)،
+ومضات إضاءة على الكلمات الثقيلة، جليتش/انزياح على نفس الضربات، وحبيبات فيلم.
 
 ### الإيقاع (الضربات)
 

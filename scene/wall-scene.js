@@ -182,6 +182,88 @@ export function buildLayouts(ctx, cues) {
   });
 }
 
+
+/* --- light, grain, glitch ------------------------------------ */
+/* warm flashes on the heavy words (homicide / scream / with chips …) */
+export const FLASHES = [
+  { t: 7.45, amp: 0.5 },    // homicide scene.
+  { t: 10.86, amp: 0.42 },  // scream welcome
+  { t: 15.16, amp: 0.3 },   // 'cause I gots
+  { t: 23.54, amp: 0.55 },  // with chips
+];
+export const FLASH_LEN = 0.42;
+
+/* a few frames of rgb-split / slice tearing on the same hits */
+export const GLITCHES = [
+  { t: 7.45, len: 0.13, amp: 1 },
+  { t: 10.86, len: 0.11, amp: 0.8 },
+  { t: 23.54, len: 0.12, amp: 1 },
+];
+
+export const GRAIN_ALPHA = 0.11;
+
+/** 0 → 1 → 0 light pulse for the heavy words */
+function flashAt(t) {
+  let v = 0;
+  for (const f of FLASHES) {
+    const d = t - f.t;
+    if (d < 0 || d > FLASH_LEN) continue;
+    const p = d / FLASH_LEN;
+    v = Math.max(v, f.amp * Math.exp(-p * 3.2) * (1 - p));
+  }
+  return v;
+}
+
+/** 0 → 1 glitch strength for the same hits */
+function glitchAt(t) {
+  let v = 0;
+  for (const g of GLITCHES) {
+    const d = t - g.t;
+    if (d < 0 || d > g.len) continue;
+    const p = d / g.len;
+    v = Math.max(v, g.amp * (1 - p) * (1 - p));
+  }
+  return v;
+}
+
+const grainCache = new WeakMap();
+function grainTiles(ctx) {
+  let tiles = grainCache.get(ctx);
+  if (tiles) return tiles;
+  tiles = [];
+  const gw = Math.round(W / 2), gh = Math.round(H / 2);
+  for (let k = 0; k < 4; k++) {
+    const g = scratch(ctx, gw, gh);
+    const img = g.createImageData(gw, gh);
+    let seed = 1234 + k * 977;
+    for (let i = 0; i < img.data.length; i += 4) {
+      seed = (seed * 16807) % 2147483647;
+      const n = 128 + ((seed % 128) - 64);
+      img.data[i] = n;
+      img.data[i + 1] = n;
+      img.data[i + 2] = n;
+      img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+    tiles.push(g.canvas);
+  }
+  grainCache.set(ctx, tiles);
+  return tiles;
+}
+
+/* one scratch canvas per context, reused by the glitch pass */
+const glitchCache = new WeakMap();
+function glitchBuf(ctx) {
+  let c = glitchCache.get(ctx);
+  if (!c) {
+    c = scratch(ctx, W, H).canvas;
+    glitchCache.set(ctx, c);
+  }
+  return c;
+}
+
+const rand = (i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1;
+
 /* --- drawing ------------------------------------------------ */
 function inkLine(ctx, text, x, y, alpha) {
   ctx.globalAlpha = alpha;
@@ -257,6 +339,58 @@ export function drawFrame(ctx, t, A) {
   }
 
   ctx.restore(); // camera
+
+  // warm light pulse on the heavy words
+  const flash = flashAt(t);
+  if (flash > 0.001) {
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const grad = ctx.createRadialGradient(W * 0.38, H * 0.22, 0, W * 0.38, H * 0.22, W * 0.95);
+    grad.addColorStop(0, `rgba(255,206,165,${0.42 * flash})`);
+    grad.addColorStop(0.55, `rgba(255,148,105,${0.14 * flash})`);
+    grad.addColorStop(1, "rgba(255,120,80,0)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  }
+
+  // slice tear + rgb fringe for a few frames
+  const glitch = glitchAt(t);
+  if (glitch > 0.01) {
+    const buf = glitchBuf(ctx);
+    const b = buf.getContext("2d");
+    b.setTransform(1, 0, 0, 1, 0, 0);
+    b.clearRect(0, 0, W, H);
+    b.drawImage(ctx.canvas, 0, 0);
+    const bands = 7;
+    const frame = Math.round(t * FPS);
+    for (let i = 0; i < bands; i++) {
+      const y0 = Math.floor((H / bands) * i);
+      const h = Math.ceil(H / bands);
+      const dx = (rand(frame * 7 + i) - 0.5) * 22 * glitch;
+      const dy = (rand(frame * 3 + i * 5) - 0.5) * 4 * glitch;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, y0, W, h);
+      ctx.clip();
+      ctx.drawImage(buf, dx, dy);
+      if (i % 3 === 0) {
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.28 * glitch;
+        ctx.drawImage(buf, dx + 7 * glitch, dy);
+        ctx.globalAlpha = 1;
+      }
+      ctx.restore();
+    }
+  }
+
+  // film grain — glues the type to the photo
+  const tiles = grainTiles(ctx);
+  ctx.save();
+  ctx.globalCompositeOperation = "overlay";
+  ctx.globalAlpha = GRAIN_ALPHA;
+  ctx.drawImage(tiles[Math.abs(Math.round(t * FPS)) % tiles.length], 0, 0, W, H);
+  ctx.restore();
 
   // gentle fade in / out of the whole clip
   const fade = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (dur - t) / 0.5));

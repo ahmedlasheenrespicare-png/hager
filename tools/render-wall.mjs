@@ -120,7 +120,7 @@ async function main() {
     "-f", "rawvideo", "-pix_fmt", "rgba", "-s", `${W}x${H}`, "-r", String(FPS), "-i", "-",
     "-ss", String(from), "-i", AUDIO,
     "-map", "0:v:0", "-map", "1:a:0",
-    "-c:v", "libx264", "-preset", "slow", "-crf", "19",
+    "-c:v", "libx264", "-preset", "slow", "-crf", "22",
     "-profile:v", "high", "-pix_fmt", "yuv420p",
     "-c:a", "aac", "-b:a", "192k",
     "-af", `atrim=0:${duration.toFixed(2)},afade=t=out:st=${Math.max(0, duration - 0.8).toFixed(2)}:d=0.8`,
