@@ -38,6 +38,38 @@ export const SIZE = Number(ENV_SIZE) || 172;   // one size for every word — th
 export const CAP_MAXW = Number(ENV_WRAP) || 0.55; // widest a line (× W)
 export const LINE_H = 1.3;    // line advance (× SIZE)
 
+/* camera ----------------------------------------------------------- */
+/* slow push-in, a slow tilt left→right, and a shake on every bass hit */
+export const BEATS = [0.02, 1.52, 1.81, 2.19, 2.92, 3.97, 4.31, 5.37, 5.71, 6.77, 7.11, 7.82, 8.22, 8.51, 9.56, 9.91, 10.37, 12.03, 12.7, 14.1, 15.16, 15.5, 16.25, 16.9, 17.64, 17.95, 18.3, 19.7, 20.46, 20.75, 21.1, 22.5, 23.84, 25.29];
+export const ZOOM_FROM = 1.0;
+export const ZOOM_TO = 1.055;   // 5.5% push-in across the clip
+export const ROLL_DEG = 0.5;    // how far the camera tilts either way
+export const SHAKE_PX = 8;      // beat shake, in pixels
+export const SHAKE_DEG = 0.16;  // beat shake, in degrees
+export const SHAKE_DECAY = 0.09;
+
+function camera(t, dur) {
+  const p = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
+  let zoom = ZOOM_FROM + (ZOOM_TO - ZOOM_FROM) * p;
+  let roll = (ROLL_DEG * Math.PI / 180) * Math.sin(p * Math.PI * 2);
+  let dx = 0, dy = 0, spin = 0;
+
+  // the last bass/snare hit kicks the frame and settles in ~0.25s
+  let idx = -1;
+  for (let i = 0; i < BEATS.length; i++) if (BEATS[i] <= t + 1e-6) idx = i;
+  if (idx >= 0) {
+    const d = t - BEATS[idx];
+    if (d < 0.3) {
+      const k = Math.exp(-d / SHAKE_DECAY);
+      dx = SHAKE_PX * k * Math.cos(idx * 2.4);
+      dy = SHAKE_PX * k * Math.sin(idx * 1.7);
+      spin = (SHAKE_DEG * Math.PI / 180) * k * Math.sin(idx * 3.1);
+      zoom += 0.004 * k;
+    }
+  }
+  return { zoom, roll: roll + spin, dx, dy };
+}
+
 /* timing ---------------------------------------------------------- */
 export const FADE_OUT = 0.14;
 export const POP = 0.1;       // one line pops in over 100 ms
@@ -177,6 +209,14 @@ export function drawFrame(ctx, t, A) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
 
+  // camera: slow push-in + tilt, shaken on the beat
+  const cam = camera(t, dur);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.rotate(cam.roll);
+  ctx.scale(cam.zoom, cam.zoom);
+  ctx.translate(-W / 2 + cam.dx, -H / 2 + cam.dy);
+
   if (photo) ctx.drawImage(photo, 0, 0, W, H);
   else {
     ctx.fillStyle = "#b8352c";
@@ -215,6 +255,8 @@ export function drawFrame(ctx, t, A) {
     // the man stands in front of the paint
     if (person) ctx.drawImage(person, 0, 0, W, H);
   }
+
+  ctx.restore(); // camera
 
   // gentle fade in / out of the whole clip
   const fade = Math.min(1, t / 0.35) * Math.min(1, Math.max(0, (dur - t) / 0.5));
