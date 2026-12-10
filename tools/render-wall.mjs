@@ -33,12 +33,12 @@ const flag = (name, fallback) => {
 };
 
 const PHOTO = path.resolve(ROOT, "scene/assets/wall-clean.jpg");
-const AUDIO = path.resolve(ROOT, "scene/assets/wall-audio-mix.m4a");
-const SRT = path.resolve(ROOT, "scene/assets/wall.srt");
+const AUDIO = path.resolve(ROOT, flag("audio", "scene/assets/wall-audio-mix.m4a"));
+const SRT = path.resolve(ROOT, flag("srt", "scene/assets/wall.srt"));
 const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
 const PROJECTION = path.resolve(ROOT, "scene/assets/wall-projection.mp4");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
-const POSTER = path.resolve(ROOT, "scene/assets/wall-poster.jpg");
+const POSTER = path.resolve(ROOT, flag("poster", "scene/assets/wall-poster.jpg"));
 const STILLS = flag("stills", "");
 const DEFAULT_END = 25.6;      // last beat of the lyric block — see README
 

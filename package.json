@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "render:coffee": "node tools/render-coffee.mjs",
     "beats": "node tools/detect-beats.mjs",
-    "render:wall": "node tools/render-wall.mjs"
+    "render:wall": "node tools/render-wall.mjs",
+    "render:wall2": "bash tools/wall2.sh"
   },
   "dependencies": {
     "clsx": "2.1.1",

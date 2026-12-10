@@ -31,16 +31,28 @@ export const TILT = (-16 * Math.PI) / 180; // the mural's own slope
 export const PIVOT_X = W / 2;
 export const PIVOT_Y = 0.44 * H;
 
-const ENV_SIZE = typeof process !== "undefined" && process.env && process.env.WALL_SIZE;
+const ENV = typeof process !== "undefined" && process.env ? process.env : {};
+const envList = (v) => (v ? v.split(",").map(Number).filter(Number.isFinite) : null);
+
+const ENV_SIZE = ENV.WALL_SIZE;
 const ENV_WRAP = typeof process !== "undefined" && process.env && process.env.WALL_WRAP;
 
 export const SIZE = Number(ENV_SIZE) || 172;   // one size for every word — the mural's lettering
 export const CAP_MAXW = Number(ENV_WRAP) || 0.55; // widest a line (× W)
 export const LINE_H = 1.3;    // line advance (× SIZE)
 
+/* long sentences (Arabic spoken word) get their own size so each cue stays
+   inside two lines; the English lyric video keeps the one mural size */
+export const AUTOFIT = ENV.WALL_AUTOFIT === "1";
+export const FIT_W = Number(ENV.WALL_FIT_W) || 0.70;    // widest line when auto-fitting (× W)
+export const FIT_MAX = Number(ENV.WALL_FIT_MAX) || 132;
+export const FIT_MIN = Number(ENV.WALL_FIT_MIN) || 54;
+export const FIT_LINES = Number(ENV.WALL_FIT_LINES) || 2;
+export const ANCHOR_Y = Number(ENV.WALL_ANCHOR_Y) || 0.22; // auto-fit blocks sit high on the wall
+
 /* camera ----------------------------------------------------------- */
 /* slow push-in, a slow tilt left→right, and a shake on every bass hit */
-export const BEATS = [0.02, 1.52, 1.81, 2.19, 2.92, 3.97, 4.31, 5.37, 5.71, 6.77, 7.11, 7.82, 8.22, 8.51, 9.56, 9.91, 10.37, 12.03, 12.7, 14.1, 15.16, 15.5, 16.25, 16.9, 17.64, 17.95, 18.3, 19.7, 20.46, 20.75, 21.1, 22.5, 23.84, 25.29];
+export const BEATS = envList(ENV.WALL_BEATS) || [0.02, 1.52, 1.81, 2.19, 2.92, 3.97, 4.31, 5.37, 5.71, 6.77, 7.11, 7.82, 8.22, 8.51, 9.56, 9.91, 10.37, 12.03, 12.7, 14.1, 15.16, 15.5, 16.25, 16.9, 17.64, 17.95, 18.3, 19.7, 20.46, 20.75, 21.1, 22.5, 23.84, 25.29];
 export const ZOOM_FROM = 1.0;
 export const ZOOM_TO = 1.055;   // 5.5% push-in across the clip
 export const ROLL_DEG = 0.5;    // how far the camera tilts either way
@@ -153,52 +165,86 @@ function wrapWords(ctx, text, maxW) {
  * @param {CanvasRenderingContext2D} ctx  any 2D context, W×H
  * @param {Array} cues  from parseSrt()
  */
+const RTL_RE = /[\u0600-\u06FF]/;
+
 export function buildLayouts(ctx, cues) {
   const maxW = W * CAP_MAXW;
   const LEFT = -W * 0.44;
   const c = Math.cos(TILT), sn = Math.sin(TILT);
   return cues.map((cue) => {
-    ctx.font = `700 ${SIZE}px WallKufi`;
-    const lines = wrapWords(ctx, cue.text, maxW);
-    const lh = SIZE * LINE_H;
-    let placed = lines.map((text, i) => ({
-      text,
-      u: LEFT,
-      v: (i - (lines.length - 1) / 2) * lh,
-      w: ctx.measureText(text).width,
-    }));
-
-    // keep every line inside the frame (accounting for the tilt)
-    let dx = 0, dy = 0;
-    for (const p of placed) {
-      const x0 = PIVOT_X + p.u * c - (p.v - SIZE * 0.5) * sn;
-      const y0 = PIVOT_Y + p.u * sn + (p.v - SIZE * 0.5) * c;
-      if (x0 < 14) dx = Math.max(dx, 14 - x0);
-      if (y0 < 14) dy = Math.max(dy, 14 - y0);
+    let size = SIZE;
+    let wrapW = maxW;
+    if (AUTOFIT) {
+      ctx.font = `700 100px WallKufi`;
+      const base = ctx.measureText(cue.text).width; // px at 100
+      const limit = W * FIT_W;
+      size = Math.round((FIT_LINES * limit * 100) / Math.max(1, base));
+      size = Math.max(FIT_MIN, Math.min(FIT_MAX, size));
+      wrapW = limit;
     }
-    placed = placed.map((p) => ({ ...p, u: p.u + dx, v: p.v + dy }));
+    ctx.font = `700 ${size}px WallKufi`;
+    const rtl = RTL_RE.test(cue.text);
+    const lines = wrapWords(ctx, cue.text, wrapW);
+    const lh = size * LINE_H;
+    const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
+    let placed = lines.map((text, i) => {
+      const w = ctx.measureText(text).width;
+      return {
+        text,
+        // Arabic lines share one right edge; English shares the left one
+        u: rtl ? LEFT + widest - w : LEFT,
+        v: (i - (lines.length - 1) / 2) * lh,
+        w,
+      };
+    });
 
-    return { size: SIZE, lines, placed };
+    // keep the whole block inside the frame (accounting for the tilt)
+    const corners = [];
+    const half = size * 0.62;
+    for (const p of placed) {
+      for (const [x, y] of [[p.u, p.v - half], [p.u + p.w, p.v - half], [p.u, p.v + half], [p.u + p.w, p.v + half]]) {
+        corners.push([PIVOT_X + x * c - y * sn, PIVOT_Y + x * sn + y * c]);
+      }
+    }
+    const minX = Math.min(...corners.map((k) => k[0]));
+    const maxX = Math.max(...corners.map((k) => k[0]));
+    const minY = Math.min(...corners.map((k) => k[1]));
+    const maxY = Math.max(...corners.map((k) => k[1]));
+    // shift in world space, then convert back into the tilted frame
+    const fit = (v, lo, hi) => (lo > hi ? lo : Math.min(Math.max(v, lo), hi));
+    let sx = 0, sy = AUTOFIT ? H * ANCHOR_Y - (minY + maxY) / 2 : 0;
+    sx = fit(sx, 16 - minX, W - 16 - maxX);
+    sy = fit(sy, 16 - minY, H * 0.80 - maxY);
+    const du = sx * c + sy * sn;
+    const dv = -sx * sn + sy * c;
+    placed = placed.map((p) => ({ ...p, u: p.u + du, v: p.v + dv }));
+
+    return { size, lines, placed, rtl };
   });
 }
 
 
 /* --- light, grain, glitch ------------------------------------ */
 /* warm flashes on the heavy words (homicide / scream / with chips …) */
-export const FLASHES = [
-  { t: 7.45, amp: 0.5 },    // homicide scene.
-  { t: 10.86, amp: 0.42 },  // scream welcome
-  { t: 15.16, amp: 0.3 },   // 'cause I gots
-  { t: 23.54, amp: 0.55 },  // with chips
-];
+const ENV_FX = ENV.WALL_FX === "none" ? [] : envList(ENV.WALL_FX);
+export const FLASHES = ENV_FX
+  ? ENV_FX.map((t) => ({ t, amp: 0.5 }))
+  : [
+      { t: 7.45, amp: 0.5 },    // homicide scene.
+      { t: 10.86, amp: 0.42 },  // scream welcome
+      { t: 15.16, amp: 0.3 },   // 'cause I gots
+      { t: 23.54, amp: 0.55 },  // with chips
+    ];
 export const FLASH_LEN = 0.42;
 
 /* a few frames of rgb-split / slice tearing on the same hits */
-export const GLITCHES = [
-  { t: 7.45, len: 0.13, amp: 1 },
-  { t: 10.86, len: 0.11, amp: 0.8 },
-  { t: 23.54, len: 0.12, amp: 1 },
-];
+export const GLITCHES = ENV_FX
+  ? ENV_FX.map((t) => ({ t, len: 0.12, amp: 1 }))
+  : [
+      { t: 7.45, len: 0.13, amp: 1 },
+      { t: 10.86, len: 0.11, amp: 0.8 },
+      { t: 23.54, len: 0.12, amp: 1 },
+    ];
 
 export const GRAIN_ALPHA = 0.11;
 export const PARALLAX = 0.015;   // the paint drifts 1.5% faster than the plaster
@@ -456,7 +502,7 @@ export function drawFrame(ctx, t, A) {
     ctx.font = `700 ${lay.size}px WallKufi`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.direction = "ltr";
+    ctx.direction = lay.rtl ? "rtl" : "ltr";
     ctx.fillStyle = INK;
     lay.placed.forEach((p, k) => {
       const d = t - cue.start - k * STAGGER;
