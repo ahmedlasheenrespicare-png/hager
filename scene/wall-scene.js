@@ -80,6 +80,7 @@ export const ZOOM_TO = Number(ENV.WALL_PUSH_TO) || 1.055;   // …and pushes in 
 export const PULL = (envList(ENV.WALL_PULL) || []).map(Number); // [start,end] pull back to 1.0
 const smooth = (x) => { const k = Math.min(1, Math.max(0, x)); return k * k * (3 - 2 * k); };
 export const ROLL_DEG = 0.5;    // how far the camera tilts either way
+export const PAN_X = Number(ENV.WALL_PAN) || 0;   // sideways drift across the clip (px)
 export const SHAKE_PX = 8;      // beat shake, in pixels
 export const SHAKE_DEG = 0.16;  // beat shake, in degrees
 export const SHAKE_DECAY = 0.09;
@@ -93,7 +94,7 @@ function camera(t, dur) {
     zoom = ZOOM_TO + (1.0 - ZOOM_TO) * k;
   }
   let roll = (ROLL_DEG * Math.PI / 180) * Math.sin(p * Math.PI * 2);
-  let dx = 0, dy = 0, spin = 0;
+  let dx = PAN_X * (smooth(p) - 0.5), dy = 0, spin = 0;
 
   // the last bass/snare hit kicks the frame and settles in ~0.25s
   let idx = -1;
@@ -696,26 +697,6 @@ export function drawFrame(ctx, t, A) {
           ctx.restore();
         }
 
-        // a single brush stroke under the words that carry the line
-        if (w.emph) {
-          const u = Math.min(1, Math.max(0, (t - w.t0 - WIPE * 0.55) / UNDER_GROW));
-          if (u > 0) {
-            const y = lay.size * 0.47;
-            ctx.save();
-            wordCtx();
-            ctx.strokeStyle = INK;
-            ctx.globalAlpha = 0.75 * outA;
-            ctx.lineCap = "round";
-            ctx.lineWidth = lay.size * UNDER_W;
-            ctx.beginPath();
-            // the stroke runs right → left, with the brush
-            ctx.moveTo(w.width * 0.97, y + lay.size * 0.02);
-            const xe = w.width * (0.95 - 0.9 * u);
-            ctx.quadraticCurveTo(w.width * 0.5, y - lay.size * 0.03, xe, y + lay.size * 0.008);
-            ctx.stroke();
-            ctx.restore();
-          }
-        }
       }
     } else {
       lay.placed.forEach((p, k) => {

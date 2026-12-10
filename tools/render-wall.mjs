@@ -44,6 +44,7 @@ const WORDS = flag("words", "");
 const FADE_OUT = Number(flag("fadeout", "0.8"));
 const POSTER_AT = flag("poster-at", "");
 const SHIFT = Number(flag("shift", "0")) || 0;   // lead silence before the first line
+const POSTER_ONLY = !!flag("poster-only", "");
 const DEFAULT_END = 25.6;      // last beat of the lyric block — see README
 
 function run(args, { stdin } = {}) {
@@ -169,6 +170,7 @@ async function main() {
     return;
   }
 
+  if (!POSTER_ONLY) {
   await mkdir(path.dirname(OUT), { recursive: true });
   const frames = Math.round(duration * FPS);
   console.log(`· ${cues.length} cues · ${duration.toFixed(2)}s · ${frames} frames → ${path.relative(ROOT, OUT)}`);
@@ -212,6 +214,8 @@ async function main() {
       }),
   });
 
+  }
+
   // poster
   const posterT = POSTER_AT
     ? Number(POSTER_AT)
@@ -227,7 +231,7 @@ async function main() {
   drawFrame(ctx, posterT, assets);
   await writeFile(POSTER, canvas.toBuffer("image/jpeg", 90));
 
-  console.log(`\n✓ ${path.relative(ROOT, OUT)}`);
+  if (!POSTER_ONLY) console.log(`\n✓ ${path.relative(ROOT, OUT)}`);
   console.log(`✓ ${path.relative(ROOT, POSTER)}`);
 }
 
