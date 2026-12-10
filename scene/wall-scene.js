@@ -63,6 +63,10 @@ export const HOT_FADE = 0.28;                      // …then cools back to the 
 export const INK_SWEEP = ENV.WALL_SWEEP === "1";   // ink drawn across the wall instead of popping
 export const WIPE = 0.24;                          // seconds for one word to be "brushed" in
 export const EMPH_SCALE = 1.14;                    // key words sit a touch larger
+export const PLASTER = Number(ENV.WALL_PLASTER || 0.34);  // how much the wall drinks the ink
+export const WET = Number(ENV.WALL_WET || 1);              // the ink is wet, then dries
+export const WET_FADE = 0.5;
+export const GHOST = Number(ENV.WALL_GHOST || 0.5);        // scars of the mural that was erased
 export const UNDER_W = 0.05;                      // brush underline thickness (× size)
 export const UNDER_GROW = 0.16;                    // seconds the underline takes to sweep
 
@@ -532,6 +536,118 @@ function inkPattern(ctx) {
   return pat;
 }
 
+/* a coarser plaster relief: the wall drinks the ink unevenly */
+const plasterCache = new WeakMap();
+function plasterPattern(ctx) {
+  const hit = plasterCache.get(ctx);
+  if (hit) return hit;
+  const tw = 512, th = 432;
+  const g = scratch(ctx, tw, th);
+  const img = g.createImageData(tw, th);
+  const d = img.data;
+  const gx = 5, gy = 4;
+  let seed = 37;
+  const grid = [];
+  for (let i = 0; i < (gx + 1) * (gy + 1) * 3; i++) {
+    seed = (seed * 16807) % 2147483647;
+    grid.push(seed / 2147483647);
+  }
+  const smooth = (t) => t * t * (3 - 2 * t);
+  for (let y = 0; y < th; y++) {
+    const fy = (y / th) * gy, y0 = Math.floor(fy), ty = smooth(fy - y0);
+    for (let x = 0; x < tw; x++) {
+      const fx = (x / tw) * gx, x0 = Math.floor(fx), tx = smooth(fx - x0);
+      const at = (gx + 1) * (y0 * (gy + 1) * 0 + 1);
+      const A = grid[y0 * (gx + 1) + x0];
+      const B = grid[y0 * (gx + 1) + x0 + 1];
+      const C = grid[(y0 + 1) * (gx + 1) + x0];
+      const D = grid[(y0 + 1) * (gx + 1) + x0 + 1];
+      const v = (A * (1 - tx) + B * tx) * (1 - ty) + (C * (1 - tx) + D * tx) * ty;
+      seed = (seed * 16807) % 2147483647;
+      const fine = seed / 2147483647;
+      let lum = 246 + (v - 0.5) * 52 + (fine - 0.5) * 10;
+      lum = Math.max(214, Math.min(255, lum));
+      const i = (y * tw + x) * 4;
+      d[i] = d[i + 1] = d[i + 2] = lum;
+      d[i + 3] = 255;
+    }
+  }
+  g.putImageData(img, 0, 0);
+  // a few hairline cracks in the plaster
+  g.globalCompositeOperation = "multiply";
+  g.strokeStyle = "rgba(120,120,120,0.5)";
+  for (let k = 0; k < 5; k++) {
+    seed = (seed * 16807) % 2147483647;
+    const x0 = (seed / 2147483647) * tw;
+    seed = (seed * 16807) % 2147483647;
+    const y0 = (seed / 2147483647) * th;
+    g.lineWidth = 1 + (k % 2);
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x0 + 40 + (k % 3) * 25, y0 + 55);
+    g.stroke();
+  }
+  const pat = ctx.createPattern(g.canvas, "repeat");
+  plasterCache.set(ctx, pat);
+  return pat;
+}
+
+/* the mural that was painted over: faded scars, chalk ghosts, scratches */
+const ghostCache = new WeakMap();
+function ghostLayer(ctx) {
+  const hit = ghostCache.get(ctx);
+  if (hit) return hit;
+  const g = scratch(ctx, W, H);
+  let seed = 1234;
+  const rnd = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  // soft stains where the old lettering was scrubbed off
+  for (let k = 0; k < 9; k++) {
+    const cx = W * (0.10 + rnd() * 0.34);
+    const cy = H * (0.13 + rnd() * 0.62);
+    const rx = 50 + rnd() * 120, ry = 18 + rnd() * 46;
+    const grd = g.createRadialGradient(cx, cy, 1, cx, cy, Math.max(rx, ry));
+    grd.addColorStop(0, `rgba(74,20,14,${0.10 + rnd() * 0.10})`);
+    grd.addColorStop(1, "rgba(74,20,14,0)");
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(-0.28 + rnd() * 0.2);
+    g.scale(1, ry / rx);
+    g.translate(-cx, -cy);
+    g.fillStyle = grd;
+    g.beginPath();
+    g.arc(cx, cy, rx, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+  // chalk ghosts: strokes of the letters that used to be here
+  g.strokeStyle = "rgba(255,240,225,0.16)";
+  g.lineCap = "round";
+  for (let k = 0; k < 14; k++) {
+    const x0 = W * (0.06 + rnd() * 0.32);
+    const y0 = H * (0.10 + rnd() * 0.66);
+    g.lineWidth = 2 + rnd() * 4;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.quadraticCurveTo(x0 + 30 + rnd() * 60, y0 - 26 + rnd() * 52, x0 + 70 + rnd() * 90, y0 - 10 + rnd() * 30);
+    g.stroke();
+  }
+  // scratches and flakes
+  g.strokeStyle = "rgba(60,14,10,0.35)";
+  for (let k = 0; k < 26; k++) {
+    const x0 = W * rnd(), y0 = H * rnd();
+    g.lineWidth = 0.6 + rnd() * 1.1;
+    g.beginPath();
+    g.moveTo(x0, y0);
+    g.lineTo(x0 + (rnd() - 0.5) * 90, y0 + (rnd() - 0.5) * 26);
+    g.stroke();
+  }
+  ghostCache.set(ctx, g.canvas);
+  return g.canvas;
+}
+
 /* --- drawing ------------------------------------------------ */
 const hex2rgb = (h) => {
   const v = h.replace("#", "");
@@ -543,7 +659,7 @@ const rgb = (a, b, k) => {
 };
 
 /** one word of the phrase — the word being spoken lights up, then cools */
-function inkWord(ctx, text, alpha, pat, hot) {
+function inkWord(ctx, text, alpha, pat, hot, plaster) {
   const glow = Math.max(0, Math.min(1, hot));
   ctx.fillStyle = glow > 0.01 ? rgb(INK, HOT_INK, glow) : INK;
   ctx.globalAlpha = alpha;
@@ -567,6 +683,14 @@ function inkWord(ctx, text, alpha, pat, hot) {
     ctx.globalCompositeOperation = "multiply";
     ctx.globalAlpha = alpha * 0.55;
     ctx.fillStyle = pat;
+    ctx.fillText(text, 0, 0);
+    ctx.globalCompositeOperation = "source-over";
+  }
+  if (plaster && PLASTER > 0.01) {
+    // …and the plaster drinks it unevenly
+    ctx.globalCompositeOperation = "multiply";
+    ctx.globalAlpha = alpha * PLASTER;
+    ctx.fillStyle = plaster;
     ctx.fillText(text, 0, 0);
     ctx.globalCompositeOperation = "source-over";
   }
@@ -638,10 +762,18 @@ export function drawFrame(ctx, t, A) {
     const prog = Math.min(1, Math.max(0, dur > 0 ? t / dur : 0));
     const pScale = 1 + PARALLAX * prog;
     const pat = inkPattern(ctx);
+    const pl = PLASTER > 0.01 ? plasterPattern(ctx) : null;
     ctx.save();
     ctx.translate(PIVOT_X, PIVOT_Y);
     ctx.scale(pScale, pScale);
     ctx.rotate(TILT);
+    if (GHOST > 0.01) {
+      ctx.save();
+      ctx.globalCompositeOperation = "overlay";
+      ctx.globalAlpha = Math.min(1, GHOST);
+      ctx.drawImage(ghostLayer(ctx), -PIVOT_X, -PIVOT_Y, W, H);
+      ctx.restore();
+    }
     ctx.font = `700 ${lay.size}px WallKufi`;
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
@@ -671,7 +803,19 @@ export function drawFrame(ctx, t, A) {
           const from = w.width * (1 - soft);
           ctx.rect(from, -lay.size * 0.85, w.width - from + 3, lay.size * 1.7);
           ctx.clip();
-          inkWord(ctx, w.text, outA, pat, hot);
+          inkWord(ctx, w.text, outA, pat, hot, pl);
+          if (WET) {
+            // wet paint is darker than dry paint: the word dries over half a second
+            const dry = Math.min(1, Math.max(0, (t - (w.t0 + WIPE)) / WET_FADE));
+            if (dry < 0.999) {
+              ctx.save();
+              ctx.globalCompositeOperation = "multiply";
+              ctx.globalAlpha = outA * 0.34 * (1 - dry);
+              ctx.fillStyle = "rgb(206,178,160)";
+              ctx.fillText(w.text, 0, 0);
+              ctx.restore();
+            }
+          }
           ctx.restore();
           if (soft < 0.995) {
             // wet edge where the brush is right now — soft, never a hard line
@@ -693,7 +837,7 @@ export function drawFrame(ctx, t, A) {
           ctx.save();
           wordCtx();
           ctx.scale(scale, scale);
-          inkWord(ctx, w.text, alpha, pat, hot);
+          inkWord(ctx, w.text, alpha, pat, hot, pl);
           ctx.restore();
         }
 
