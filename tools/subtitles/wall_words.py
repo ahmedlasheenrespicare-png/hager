@@ -117,22 +117,27 @@ def rotated(a, angle):
     return out[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
 
 
-def make_drips(al, rng, n=9, pad=30):
+def make_drips(al, rng, n=14, pad=42):
     """wet paint specks hanging under a word that has just been written"""
     h, w = al.shape
     d = np.zeros((h + pad, w), np.float32)
     cols = np.nonzero(al[int(h * 0.45):, :].max(0) > 0.5)[0]
     if len(cols) == 0:
         return d
+    for _ in range(2):                                   # two fat blobs
+        x = int(rng.choice(cols)); y = int(h * 0.55 + rng.uniform(0, h * 0.5))
+        y = max(3, min(h + pad - 4, y))
+        cv2.circle(d, (x, y), int(rng.uniform(5, 8)), 1.0, -1)
+        cv2.line(d, (x, y - int(rng.integers(6, 24))), (x, y + int(rng.integers(4, 16))), 1.0, 2)
     for _ in range(n):
         x = int(rng.choice(cols) + rng.integers(-3, 4))
         x = max(0, min(w - 1, x))
         y = int(h * 0.55 + rng.uniform(0, h * 0.55 + pad))
         y = max(2, min(h + pad - 3, y))
-        cv2.circle(d, (x, y), int(max(1, round(rng.uniform(1.6, 4.2)))), 1.0, -1)
+        cv2.circle(d, (x, y), int(max(1, round(rng.uniform(2.2, 6.0)))), 1.0, -1)
         if rng.random() < 0.6:
-            cv2.line(d, (x, y - int(rng.integers(3, 14))), (x, y), 1.0, 1)
-    return cv2.GaussianBlur(d, (0, 0), 0.7)
+            cv2.line(d, (x, y - int(rng.integers(4, 26))), (x, y), 1.0, 2)
+    return cv2.GaussianBlur(d, (0, 0), 0.55)
 
 
 def build_cue(words, times, S, lines, args):
@@ -156,7 +161,8 @@ def build_cue(words, times, S, lines, args):
                 cursor -= ow + gap
                 continue
             items.append(dict(al=a.astype(np.float32),
-                              glow=np.clip(cv2.GaussianBlur(a, (0, 0), 3.5) - a, 0, 1),
+                              glow=(1.15 * np.clip(cv2.GaussianBlur(a, (0, 0), 4.0) - a, 0, 1) +
+                                    0.55 * np.clip(cv2.GaussianBlur(a, (0, 0), 13.0) - a, 0, 1)),
                               drip=make_drips(a, rng),
                               line=li, cx=cursor - ow / 2, ow=ow, oh=oh,
                               ink0=int(rows.min()), ink1=int(rows.max()),
@@ -239,7 +245,7 @@ def render_at(t, built, bg, shade, a):
             if x1 <= x0c or y1 <= y0c:
                 continue
             sx, sy = x0c - x0, y0c - y0
-            if age < 0.45 and drip.size:                     # wet paint specks
+            if age < 0.75 and drip.size:                     # wet paint specks
                 dh, dw = drip.shape
                 ddx0, ddy0 = max(0, sp['x0']), max(0, sp['y0'] + dy)
                 ddx1 = min(W, sp['x0'] + dw); ddy1 = min(H, sp['y0'] + dy + dh)
@@ -247,7 +253,7 @@ def render_at(t, built, bg, shade, a):
                     dslice = drip[ddy0 - (sp['y0'] + dy):ddy1 - (sp['y0'] + dy),
                               ddx0 - sp['x0']:ddx1 - sp['x0']]
                     dsh = shade[ddy0:ddy1, ddx0:ddx1]
-                    dm = dslice[:, :, None] * (amp * mul * fade_slot * (1 - age / 0.45))
+                    dm = dslice[:, :, None] * (amp * mul * fade_slot * (1 - age / 0.75))
                     dreg = canvas[ddy0:ddy1, ddx0:ddx1]
                     canvas[ddy0:ddy1, ddx0:ddx1] = np.clip(
                         dreg * (1 - dm) + (CREAM[None, None, :] * dsh[:, :, None]) * dm, 0, 255)
@@ -260,7 +266,7 @@ def render_at(t, built, bg, shade, a):
                  min(1.0, max(0.0, (sp['t1'] - t) / 0.12)))
             reg = canvas[y0c:y1, x0c:x1]
             if hot and g > 0:                                # warm halo
-                gm = (glow[:, :, None] * (0.22 * g * mul * fade_slot))
+                gm = (glow[:, :, None] * (0.55 * g * mul * fade_slot))
                 reg = reg + (HOT[None, None, :] * sh[:, :, None]) * gm
             rgba = al[:, :, None] * (amp * mul * fade_slot)
             base_c = HOT if hot else CREAM
