@@ -54,6 +54,8 @@ export const ANCHOR_Y = Number(ENV.WALL_ANCHOR_Y) || 0.22; // auto-fit blocks si
    short silence instead of blinking out */
 export const WORD_REVEAL = ENV.WALL_WORDS === "1";
 export const HOLD_MAX = Number(ENV.WALL_HOLD) || 1.4;
+export const HOT_INK = ENV.WALL_HOT || "#FFF6EA";  // the word being spoken
+export const HOT_FADE = 0.28;                      // …then cools back to the cream ink
 
 /* camera ----------------------------------------------------------- */
 /* slow push-in, a slow tilt left→right, and a shake on every bass hit */
@@ -476,15 +478,33 @@ function inkPattern(ctx) {
 }
 
 /* --- drawing ------------------------------------------------ */
-/** one word of the phrase — the word being spoken gets warmer */
+const hex2rgb = (h) => {
+  const v = h.replace("#", "");
+  return [parseInt(v.slice(0, 2), 16), parseInt(v.slice(2, 4), 16), parseInt(v.slice(4, 6), 16)];
+};
+const rgb = (a, b, k) => {
+  const A = hex2rgb(a), B = hex2rgb(b);
+  return `rgb(${Math.round(A[0] + (B[0] - A[0]) * k)},${Math.round(A[1] + (B[1] - A[1]) * k)},${Math.round(A[2] + (B[2] - A[2]) * k)})`;
+};
+
+/** one word of the phrase — the word being spoken lights up, then cools */
 function inkWord(ctx, text, alpha, pat, hot) {
-  ctx.fillStyle = hot ? "#FFD9BE" : INK;
+  const glow = Math.max(0, Math.min(1, hot));
+  ctx.fillStyle = glow > 0.01 ? rgb(INK, HOT_INK, glow) : INK;
   ctx.globalAlpha = alpha;
   ctx.shadowColor = SHADOW;
   ctx.shadowBlur = SHADOW_BLUR;
   ctx.shadowOffsetX = SHADOW_DX;
   ctx.shadowOffsetY = SHADOW_DY;
   ctx.fillText(text, 0, 0);
+  if (glow > 0.02) {
+    // a soft breath of light around the spoken word
+    ctx.shadowColor = `rgba(255,214,170,${0.55 * glow})`;
+    ctx.shadowBlur = SHADOW_BLUR * 2.2;
+    ctx.shadowOffsetX = 0;
+    ctx.shadowOffsetY = 0;
+    ctx.fillText(text, 0, 0);
+  }
   ctx.shadowColor = "transparent";
   ctx.globalAlpha = alpha * 0.5;
   ctx.fillText(text, 1.3, -1.0);
@@ -577,7 +597,7 @@ export function drawFrame(ctx, t, A) {
         const e = Math.min(1, (t - w.t0) / POP);
         const alpha = e * outA;
         const scale = 1 + 0.16 * (1 - e) * (1 - e);
-        const hot = t < w.t1 ? 1 : 0;
+        const hot = t < w.t1 ? 1 : Math.max(0, 1 - (t - w.t1) / HOT_FADE);
         ctx.save();
         ctx.translate(w.u, w.v);
         ctx.scale(scale, scale);
