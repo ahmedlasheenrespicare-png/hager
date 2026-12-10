@@ -29,6 +29,8 @@ const U0 = 620, U1 = 620, V0 = 520, V1 = 520;
 
 export const FADE_IN = 0.12;
 export const FADE_OUT = 0.14;
+export const PAINT = 0.18;      // how long one word takes to ink in
+export const STAGGER = 0.045;   // gap between words of the same line
 
 /* --- SRT ---------------------------------------------------- */
 const toSeconds = (stamp) => {
@@ -132,7 +134,7 @@ function clearBox(grid, u0, v0, u1, v1) {
  * right, and a word that would land on the man steps up or down a little
  * (still on the same slope) until it finds free wall.
  */
-function flow(ctx, text, size, grid) {
+function flow(ctx, text, size, grid, allowWrap = false) {
   const words = text.split(/\s+/);
   ctx.font = `700 ${size}px WallKufi`;
   const gap = ctx.measureText(" ").width * 0.9;
@@ -143,13 +145,14 @@ function flow(ctx, text, size, grid) {
 
   const boxes = [];
   const placed = [];
-  let v = 0;
+  let v = 0;          // the line's current height — it stays where the last word went
   let cursor = -U0;
 
   for (let i = 0; i < widths.length; i++) {
     const w = widths[i];
     let done = false;
-    for (let attempt = 0; attempt < 2 && !done; attempt++) {
+    const attempts = allowWrap ? 2 : 1;
+    for (let attempt = 0; attempt < attempts && !done; attempt++) {
       for (const dy of steps) {
         const vv = v + dy;
         for (let u = Math.max(-U0, cursor); u + w <= U1; u += CELL) {
@@ -158,12 +161,13 @@ function flow(ctx, text, size, grid) {
           placed.push({ word: words[i], u, v: vv });
           boxes.push([u - GAP, vv - half, u + w + GAP, vv + half]);
           cursor = u + w + gap;
+          v = vv;                    // follow the word, so the line reads on
           done = true;
           break;
         }
         if (done) break;
       }
-      if (!done) { v += lh; cursor = -U0; }   // whole line wraps down
+      if (!done && allowWrap) { v += lh; cursor = -U0; }   // last resort: wrap down
     }
     if (!done) return null;
   }
@@ -183,9 +187,11 @@ export function buildLayouts(ctx, cues, mask) {
   for (const cue of cues) {
     let best = null;
     for (const size of SIZES) {
-      best = flow(ctx, cue.text, size, grid);
+      best = flow(ctx, cue.text, size, grid, false);
       if (best) break;
     }
+    // nothing fitted on one line — allow the cue to wrap
+    if (!best) best = flow(ctx, cue.text, SIZES[SIZES.length - 1], grid, true);
     out.push(best);
   }
   ctx.font = prevFont;
@@ -221,15 +227,25 @@ export function drawFrame(ctx, t, A) {
     ctx.textBaseline = "middle";
     ctx.direction = "ltr";
     ctx.fillStyle = INK;
-    for (const p of lay.placed) {
-      ctx.globalAlpha = cue.alpha;
-      ctx.fillText(p.word, p.u, p.v);
+    const outA = Math.min(1, Math.max(0, (cue.end - t) / FADE_OUT));
+    lay.placed.forEach((p, k) => {
+      // words ink in one after another, like a brush laying paint
+      const d = t - cue.start - k * STAGGER;
+      const a = Math.max(0, Math.min(1, d / PAINT)) * outA;
+      if (a <= 0) return;
+      const sc = 0.94 + 0.06 * Math.min(1, Math.max(0, d / PAINT));
+      ctx.save();
+      ctx.translate(p.u, p.v);
+      ctx.scale(sc, sc);
+      ctx.globalAlpha = a;
+      ctx.fillText(p.word, 0, 0);
       // painted, slightly uneven edge
-      ctx.globalAlpha = cue.alpha * 0.55;
-      ctx.fillText(p.word, p.u + 1.4, p.v - 1.1);
-      ctx.globalAlpha = cue.alpha * 0.4;
-      ctx.fillText(p.word, p.u - 1.2, p.v + 1.3);
-    }
+      ctx.globalAlpha = a * 0.55;
+      ctx.fillText(p.word, 1.4, -1.1);
+      ctx.globalAlpha = a * 0.4;
+      ctx.fillText(p.word, -1.2, 1.3);
+      ctx.restore();
+    });
     ctx.restore();
   }
 

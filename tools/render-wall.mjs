@@ -38,6 +38,7 @@ const MASK = path.resolve(ROOT, "scene/assets/wall-person-mask.png");
 const OUT = path.resolve(ROOT, flag("out", "scene/assets/wall-quote.mp4"));
 const POSTER = path.resolve(ROOT, "scene/assets/wall-poster.jpg");
 const STILLS = flag("stills", "");
+const DEFAULT_END = 25.6;      // last beat of the lyric block — see README
 
 function run(args, { stdin } = {}) {
   return new Promise((resolve, reject) => {
@@ -79,7 +80,7 @@ async function main() {
   const full = await mediaDuration(AUDIO);
 
   const from = Math.max(0, Number(flag("start", "0")) || 0);
-  const to = Math.min(full, Number(flag("end", String(full))) || full);
+  const to = Math.min(full, Number(flag("end", String(Math.min(full, DEFAULT_END)))) || full);
   const duration = Math.max(0.5, to - from);
 
   const mask = await loadImage(MASK).catch(() => null);
