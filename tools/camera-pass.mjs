@@ -56,6 +56,15 @@ const FOCUS = (flag("focus", "") || "")
   })
   .filter(Boolean);
 const FOCUS_ZOOM = Number(flag("focus-zoom", "0.045"));
+/* a full camera path: "t:zoom:dx:dy;t:zoom:dx:dy;…" — every key is a state */
+const PATH = (flag("path", "") || "")
+  .split(";")
+  .map((k) => {
+    const p = k.split(":").map(Number);
+    return p.length === 4 && p.every(Number.isFinite) ? { t: p[0], z: p[1], x: p[2], y: p[3] } : null;
+  })
+  .filter(Boolean)
+  .sort((a, b) => a.t - b.t);
 const FOCUS_PAN = Number(flag("focus-pan", "9"));
 
 /* the source geometry, read from ffmpeg's banner */
@@ -123,6 +132,19 @@ function makeCamera(dur, scalePx) {
         zoom += 0.004 * k;
       }
       if (PUNCH) zoom += PUNCH * Math.exp(-Math.max(0, d) / 0.16);
+    }
+
+    /* 1b · a recorded camera path wins over the generated moves */
+    if (PATH.length) {
+      let i = 0;
+      while (i < PATH.length - 1 && PATH[i + 1].t <= t) i++;
+      const a = PATH[i];
+      const b = PATH[Math.min(PATH.length - 1, i + 1)];
+      const span = Math.max(1e-3, b.t - a.t);
+      const f = smooth((t - a.t) / span);
+      zoom = a.z + (b.z - a.z) * f;
+      dx += a.x + (b.x - a.x) * f;
+      dy += a.y + (b.y - a.y) * f;
     }
 
     /* 2b · lean into the lines that matter, then settle back */
@@ -244,6 +266,7 @@ async function main() {
   const { w, h, fps, dur } = info;
   console.log(`· ${path.basename(IN)} — ${w}×${h} @ ${fps} · ${dur.toFixed(2)}s · ${BEATS.length} beats`);
   if (FOCUS.length) console.log(`· ${FOCUS.length} focus windows · +${FOCUS_ZOOM} zoom per unit`);
+  if (PATH.length) console.log(`· ${PATH.length} path keys · zoom ${Math.min(...PATH.map(p=>p.z)).toFixed(3)}–${Math.max(...PATH.map(p=>p.z)).toFixed(3)}`);
   await mkdir(path.dirname(OUT), { recursive: true });
 
   const next = frames(IN, w, h, fps);
