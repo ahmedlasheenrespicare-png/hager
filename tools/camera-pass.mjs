@@ -56,6 +56,15 @@ const FOCUS = (flag("focus", "") || "")
   })
   .filter(Boolean);
 const FOCUS_ZOOM = Number(flag("focus-zoom", "0.045"));
+/* the entrance move from the reference: a fast slide in that lands on the beat,
+   then a small overshoot and settle. Use it on the big breaks only. */
+const ENTRANCE = (flag("entrance", "") || "")
+  .split(",")
+  .map(Number)
+  .filter((n) => Number.isFinite(n));
+const ENT_DUR = Number(flag("entrance-dur", "0.95"));
+const ENT_PAN = Number(flag("entrance-pan", "78"));
+const ENT_ZOOM = Number(flag("entrance-zoom", "0.03"));
 /* a full camera path: "t:zoom:dx:dy;t:zoom:dx:dy;…" — every key is a state */
 const PATH = (flag("path", "") || "")
   .split(";")
@@ -132,6 +141,17 @@ function makeCamera(dur, scalePx) {
         zoom += 0.004 * k;
       }
       if (PUNCH) zoom += PUNCH * Math.exp(-Math.max(0, d) / 0.16);
+    }
+
+    /* 2a · the entrance: slide in, land, settle */
+    if (ENTRANCE.length) {
+      for (const e of ENTRANCE) {
+        const d = e - t;
+        if (d > ENT_DUR || d < -0.6) continue;
+        const k = d >= 0 ? Math.pow(d / ENT_DUR, 1.6) : -0.10 * Math.exp(d / 0.15);
+        dx += px(ENT_PAN) * k;
+        zoom += ENT_ZOOM * Math.max(0, k);
+      }
     }
 
     /* 1b · a recorded camera path wins over the generated moves */
@@ -266,6 +286,7 @@ async function main() {
   const { w, h, fps, dur } = info;
   console.log(`· ${path.basename(IN)} — ${w}×${h} @ ${fps} · ${dur.toFixed(2)}s · ${BEATS.length} beats`);
   if (FOCUS.length) console.log(`· ${FOCUS.length} focus windows · +${FOCUS_ZOOM} zoom per unit`);
+  if (ENTRANCE.length) console.log(`· ${ENTRANCE.length} entrances · ${ENT_PAN}px over ${ENT_DUR}s`);
   if (PATH.length) console.log(`· ${PATH.length} path keys · zoom ${Math.min(...PATH.map(p=>p.z)).toFixed(3)}–${Math.max(...PATH.map(p=>p.z)).toFixed(3)}`);
   await mkdir(path.dirname(OUT), { recursive: true });
 
