@@ -183,12 +183,6 @@ node tools/camera-pass.mjs --in plate.mp4 --out poster-2027-cam.mp4 --beats …
 
 من غير فينييت ولا حبيبات ولا أي فلتر لون: الصورة زي ما هي.
 
-**نسخة «كاميرا المرجع»:** `--path "t:zoom:dx:dy;…"` بيشغّل مسار كاميرا مسجّل.
-اتقاس من الفيديو المرجعي: كل فريم اتطابق مع أول فريم بـORB + `estimateAffinePartial2D`
-(OpenCV)، وأخدنا الزوم والإزاحة، اتسموثو واتمدّوا على ٥١.٥ ثانية بدل ٣٠.
-البان اتحوّل high-pass (السِوينج المحلي بس) واتقصّ بحدود الزوم عشان مفيش حواف.
-**أشعة النور في المرجع ما اتحطتش خالص** — الحركة بس.
-الناتج: `poster-2027-refcam-final.mp4` + `poster-2027-refcam-vertical.mp4`.
 الناتج: `poster-2027-focus-final.mp4` + `poster-2027-focus-vertical.mp4`.
 
 ### حركة الكاميرا على أي كليب جاهز
@@ -216,7 +210,6 @@ node tools/camera-pass.mjs --in clip.mp4 --out clip-cam.mp4   --beats 1.69,2.41,
 نسختين جاهزين: `wall-poem-v5-life-a.mp4` (خفيف) و`wall-poem-v5-life-b.mp4` (متحرك أكتر).
 اتطبقت على v5 وعلى v7: `wall-poem-v5-cam.mp4`, `wall-poem-v5-life-a/b.mp4`,
 `wall-poem-v7-cam.mp4` (+ نسخة رأسية لكل واحد).
-
 
 الناتج: `wall-poem-v5-cam.mp4` + نسخته الرأسية `wall-poem-v5-cam-vertical.mp4`.
 
