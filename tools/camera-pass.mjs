@@ -133,6 +133,19 @@ function makeCamera(dur, scalePx) {
     let idx = -1;
     for (let i = 0; i < BEATS.length; i++) if (BEATS[i] <= t + 1e-6) idx = i;
 
+    /* 0 · a recorded path is the base camera: everything else rides on top */
+    if (PATH.length) {
+      let i = 0;
+      while (i < PATH.length - 1 && PATH[i + 1].t <= t) i++;
+      const a = PATH[i];
+      const b = PATH[Math.min(PATH.length - 1, i + 1)];
+      const span = Math.max(1e-3, b.t - a.t);
+      const f = smooth((t - a.t) / span);
+      zoom = a.z + (b.z - a.z) * f;
+      dx = a.x + (b.x - a.x) * f;
+      dy = a.y + (b.y - a.y) * f;
+    }
+
     /* 1 · handheld breath: two slow sines, never repeats exactly */
     if (BREATH) {
       dx += px(BREATH) * (0.62 * Math.sin(2 * Math.PI * 0.23 * t + 1.1) + 0.38 * Math.sin(2 * Math.PI * 0.61 * t + 0.4));
@@ -162,7 +175,7 @@ function makeCamera(dur, scalePx) {
       dx -= px(SLIDE_OUT.a) * q * q;
     }
 
-    /* 2a · the entrance: slide in, land, settle */
+    /* 2a · a repeated entrance: slide in, land, settle */
     if (ENTRANCE.length) {
       for (const e of ENTRANCE) {
         const d = e - t;
@@ -171,19 +184,6 @@ function makeCamera(dur, scalePx) {
         dx += px(ENT_PAN) * k;
         zoom += ENT_ZOOM * Math.max(0, k);
       }
-    }
-
-    /* 1b · a recorded camera path wins over the generated moves */
-    if (PATH.length) {
-      let i = 0;
-      while (i < PATH.length - 1 && PATH[i + 1].t <= t) i++;
-      const a = PATH[i];
-      const b = PATH[Math.min(PATH.length - 1, i + 1)];
-      const span = Math.max(1e-3, b.t - a.t);
-      const f = smooth((t - a.t) / span);
-      zoom = a.z + (b.z - a.z) * f;
-      dx += a.x + (b.x - a.x) * f;
-      dy += a.y + (b.y - a.y) * f;
     }
 
     /* 2b · lean into the lines that matter, then settle back */
