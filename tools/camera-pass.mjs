@@ -47,6 +47,16 @@ const STEP_ZOOM = Number(flag("step-zoom", "0.01"));
 const STEP_PAN = Number(flag("step-pan", "8"));
 const VIGNETTE = Number(flag("vignette", "0"));  // 0…1 corner darkness
 const GRAIN = Number(flag("grain", "0"));        // 0…1 fine grain
+/* zoom in on the lines that matter: "a-b:k" windows, k = how hard */
+const FOCUS = (flag("focus", "") || "")
+  .split(",")
+  .map((b) => {
+    const m = /^([\d.]+)-([\d.]+)(?::([\d.]+))?$/.exec(b.trim());
+    return m ? { a: +m[1], b: +m[2], k: m[3] ? +m[3] : 1 } : null;
+  })
+  .filter(Boolean);
+const FOCUS_ZOOM = Number(flag("focus-zoom", "0.045"));
+const FOCUS_PAN = Number(flag("focus-pan", "9"));
 
 /* the source geometry, read from ffmpeg's banner */
 function probe(file) {
@@ -113,6 +123,20 @@ function makeCamera(dur, scalePx) {
         zoom += 0.004 * k;
       }
       if (PUNCH) zoom += PUNCH * Math.exp(-Math.max(0, d) / 0.16);
+    }
+
+    /* 2b · lean into the lines that matter, then settle back */
+    if (FOCUS.length) {
+      let env = 0;
+      for (const f of FOCUS) {
+        const up = smooth((t - (f.a - 0.32)) / 0.50);
+        const down = 1 - smooth((t - (f.b - 0.55)) / 0.75);
+        const e = Math.min(up, down);
+        if (e > 0) env = Math.max(env, e * f.k);
+      }
+      zoom += FOCUS_ZOOM * env;
+      dx += px(FOCUS_PAN) * env;
+      dy -= px(FOCUS_PAN * 0.35) * env;
     }
 
     /* 3 · reframe: every N beats the framing settles a little elsewhere */
@@ -219,6 +243,7 @@ async function main() {
   const info = await probe(IN);
   const { w, h, fps, dur } = info;
   console.log(`· ${path.basename(IN)} — ${w}×${h} @ ${fps} · ${dur.toFixed(2)}s · ${BEATS.length} beats`);
+  if (FOCUS.length) console.log(`· ${FOCUS.length} focus windows · +${FOCUS_ZOOM} zoom per unit`);
   await mkdir(path.dirname(OUT), { recursive: true });
 
   const next = frames(IN, w, h, fps);
