@@ -57,6 +57,11 @@ const FOCUS = (flag("focus", "") || "")
   })
   .filter(Boolean);
 const FOCUS_ZOOM = Number(flag("focus-zoom", "0.045"));
+/* how the lean-in starts and ends — longer ramps = the push reads as a move,
+   not a jolt. DEFAULT values are the old hard-coded 0.32 / 0.50 / 0.75. */
+const FOCUS_LEAD = Number(flag("focus-lead", "0.32"));   // starts this before the line
+const FOCUS_UP = Number(flag("focus-up", "0.50"));       // seconds to reach full
+const FOCUS_DOWN = Number(flag("focus-down", "0.75"));   // seconds to settle back
 /* the entrance move from the reference: a fast slide in that lands on the beat,
    then a small overshoot and settle. Use it on the big breaks only. */
 const ENTRANCE = (flag("entrance", "") || "")
@@ -190,8 +195,8 @@ function makeCamera(dur, scalePx) {
     if (FOCUS.length) {
       let env = 0;
       for (const f of FOCUS) {
-        const up = smooth((t - (f.a - 0.32)) / 0.50);
-        const down = 1 - smooth((t - (f.b - 0.55)) / 0.75);
+        const up = smooth((t - (f.a - FOCUS_LEAD)) / FOCUS_UP);
+        const down = 1 - smooth((t - (f.b - FOCUS_LEAD - 0.23)) / FOCUS_DOWN);
         const e = Math.min(up, down);
         if (e > 0) env = Math.max(env, e * f.k);
       }
