@@ -28,6 +28,7 @@ const IN = path.resolve(flag("in", "scene/assets/wall2-quote.mp4"));
 const OUT = path.resolve(flag("out", "scene/assets/camera-pass.mp4"));
 const BEATS = (flag("beats", "") || "")
   .split(",")
+  .filter((v) => v.trim() !== "")
   .map(Number)
   .filter((n) => Number.isFinite(n) && n >= 0);
 const ZOOM_FROM = Number(flag("zoom-from", "1.08"));
@@ -60,11 +61,20 @@ const FOCUS_ZOOM = Number(flag("focus-zoom", "0.045"));
    then a small overshoot and settle. Use it on the big breaks only. */
 const ENTRANCE = (flag("entrance", "") || "")
   .split(",")
+  .filter((v) => v.trim() !== "")
   .map(Number)
   .filter((n) => Number.isFinite(n));
 const ENT_DUR = Number(flag("entrance-dur", "0.95"));
 const ENT_PAN = Number(flag("entrance-pan", "78"));
 const ENT_ZOOM = Number(flag("entrance-zoom", "0.03"));
+/* the reference entrance/exit: one long horizontal slide, fast then settling
+   (in) and slow then leaving (out). "amplitude,start,duration" in px / s. */
+const parseSlide = (v) => {
+  const p = (v || "").split(",").map(Number);
+  return p.length === 3 && p.every(Number.isFinite) ? { a: p[0], t: p[1], d: p[2] } : null;
+};
+const SLIDE_IN = parseSlide(flag("slide-in", ""));
+const SLIDE_OUT = parseSlide(flag("slide-out", ""));
 /* a full camera path: "t:zoom:dx:dy;t:zoom:dx:dy;…" — every key is a state */
 const PATH = (flag("path", "") || "")
   .split(";")
@@ -141,6 +151,15 @@ function makeCamera(dur, scalePx) {
         zoom += 0.004 * k;
       }
       if (PUNCH) zoom += PUNCH * Math.exp(-Math.max(0, d) / 0.16);
+    }
+
+    /* 2s · the reference slide: in at the top, out at the tail */
+    if (SLIDE_IN && t >= 0) {
+      dx += px(SLIDE_IN.a) * Math.exp(-Math.max(0, t - SLIDE_IN.t) / (SLIDE_IN.d / 3.6));
+    }
+    if (SLIDE_OUT && t > SLIDE_OUT.t) {
+      const q = Math.min(1, (t - SLIDE_OUT.t) / SLIDE_OUT.d);
+      dx -= px(SLIDE_OUT.a) * q * q;
     }
 
     /* 2a · the entrance: slide in, land, settle */
@@ -286,6 +305,7 @@ async function main() {
   const { w, h, fps, dur } = info;
   console.log(`· ${path.basename(IN)} — ${w}×${h} @ ${fps} · ${dur.toFixed(2)}s · ${BEATS.length} beats`);
   if (FOCUS.length) console.log(`· ${FOCUS.length} focus windows · +${FOCUS_ZOOM} zoom per unit`);
+  if (SLIDE_IN || SLIDE_OUT) console.log(`· slide in ${SLIDE_IN ? SLIDE_IN.a + "px" : "—"} · out ${SLIDE_OUT ? SLIDE_OUT.a + "px" : "—"}`);
   if (ENTRANCE.length) console.log(`· ${ENTRANCE.length} entrances · ${ENT_PAN}px over ${ENT_DUR}s`);
   if (PATH.length) console.log(`· ${PATH.length} path keys · zoom ${Math.min(...PATH.map(p=>p.z)).toFixed(3)}–${Math.max(...PATH.map(p=>p.z)).toFixed(3)}`);
   await mkdir(path.dirname(OUT), { recursive: true });
