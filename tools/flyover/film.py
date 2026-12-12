@@ -252,7 +252,7 @@ class Scene:
         r = blur_radius(centre_depth)
         img = pc["img"]
         if r > 0.6:
-            img = cv2.GaussianBlur(img, (0, 0), r * 0.55)
+            img = blur_fast(img, r * 0.55)
         # shadow first (already composited by caller), then the piece
         warped = cv2.warpPerspective(img, M, (W, H), flags=cv2.INTER_LINEAR,
                                      borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
@@ -281,7 +281,7 @@ class Scene:
         depth = float(np.mean(q[:, 2]))
         rad = (7 + 0.5 * lift) * (FOCAL / max(depth, 1)) * 0.35
         if rad > 0.6:
-            sh = cv2.GaussianBlur(sh, (0, 0), min(rad, 60))
+            sh = blur_fast(sh, min(rad, 60))
         return composite(frame, sh, 1.0)
 
     # -------------------------------------------------- floor page
@@ -348,7 +348,7 @@ class Scene:
         src = np.array([[0, 0], [256, 0], [256, 256], [0, 256]], np.float32)
         M = cv2.getPerspectiveTransform(src, q[:, :2].astype(np.float32))
         sh = cv2.warpPerspective(np.ones((256, 256), np.float32), M, (W, H), flags=cv2.INTER_LINEAR)
-        sh = cv2.GaussianBlur(np.clip(sh, 0, 1), (0, 0), 30)
+        sh = blur_fast(np.clip(sh, 0, 1), 30)
         k = sh * 0.20
         return frame * (1 - k[..., None]) + SHADOW_INK[None, None] * k[..., None]
 
@@ -375,7 +375,7 @@ class Scene:
         xs0, xs1 = max(0, x0), min(W, x0 + pw)
         if ys1 > ys0 and xs1 > xs0:
             sh[ys0:ys1, xs0:xs1] = alpha[ys0 - y0 - 10:ys1 - y0 - 10, xs0 - x0:xs1 - x0] / 255.0
-        sh = cv2.GaussianBlur(sh, (0, 0), 22)
+        sh = blur_fast(sh, 22)
         frame = frame * (1 - 0.22 * sh[..., None]) + SHADOW_INK[None, None] * (0.22 * sh[..., None])
         return paste_rgba(frame, mask.astype(np.float32), x0, y0)
 
@@ -557,7 +557,7 @@ def dof_page(img, cam):
     depth = -cam.C[1] / denom
     depth = np.clip(depth, 1, 20000)
     radii = np.array([blur_radius(float(dp)) for dp in depth])
-    levels = [0, 2, 5, 9, 15, 24, 38, 58, 85, 120]
+    levels = [0, 3, 8, 18, 40, 80, 120]
     masks = np.zeros((len(levels), H), np.float32)
     for i, lv in enumerate(levels):
         masks[i] = np.exp(-((radii - lv) ** 2) / (2 * 5.0 ** 2)) + (1e-4 if lv == 0 else 0.0)
@@ -567,7 +567,7 @@ def dof_page(img, cam):
         if lv == 0:
             bl = img.astype(np.float32)
         else:
-            bl = cv2.GaussianBlur(img, (0, 0), lv * 0.55).astype(np.float32)
+            bl = blur_fast(img, lv * 0.55).astype(np.float32)
         out += bl * masks[i][:, None, None]
     mask = np.ones((H, W), np.float32)
     return out, mask
@@ -586,6 +586,20 @@ def paste_rgba(frame, rgba, x0, y0):
         frame[ys0:ys1, :xs0],
         frame[ys0:ys1, xs0:xs1] * (1 - a) + blk[:, :, :3] * a,
         frame[ys0:ys1, xs1:]], 1), frame[ys1:]], 0)
+
+
+def blur_fast(img, sigma):
+    """gaussian without paying for a 400-px kernel: blur small, then upscale"""
+    if sigma < 0.6:
+        return img
+    if sigma <= 10:
+        return cv2.GaussianBlur(img, (0, 0), sigma)
+    h, w = img.shape[:2]
+    k = max(2.0, sigma / 6.0)
+    sw, sh = max(8, int(w / k)), max(8, int(h / k))
+    small = cv2.resize(img, (sw, sh), interpolation=cv2.INTER_AREA)
+    small = cv2.GaussianBlur(small, (0, 0), max(0.6, sigma / k))
+    return cv2.resize(small, (w, h), interpolation=cv2.INTER_LINEAR)
 
 
 def composite(frame, rgba, alpha=1.0):
@@ -617,10 +631,51 @@ def render_stills(times, outdir="/tmp"):
     return paths
 
 
+def render_video(out_path, fps=60, subframes=3, shutter=0.60, crf=16, t_end=14.5, t0=0.0):
+    """frames straight into ffmpeg; motion blur = `subframes` samples across a
+    `shutter` fraction of a frame"""
+    import subprocess
+    ff = os.environ.get("FFMPEG", "ffmpeg")
+    cmd = [ff, "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
+           "-r", str(fps), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast",
+           "-crf", str(crf), "-pix_fmt", "yuv420p", "-movflags", "+faststart", out_path]
+    p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL)
+    sc = Scene()
+    n = int(round(t_end * fps))
+    i0 = int(round(t0 * fps))
+    import time
+    t_start = time.time()
+    for i in range(i0, n):
+        acc = np.zeros((H, W, 3), np.float32)
+        for k in range(subframes):
+            dt = ((k + 0.5) / subframes - 0.5) * shutter / fps
+            acc += sc.render(i / fps + dt)
+        acc /= subframes
+        p.stdin.write(np.clip(acc, 0, 255).astype(np.uint8).tobytes())
+        if i % 30 == 0 or i == n - 1:
+            el = time.time() - t_start
+            done = i - i0 + 1
+            eta = el / max(1, done) * (n - i0 - done)
+            print(f"{i}/{n}  {el:6.0f}s  eta {eta:5.0f}s", flush=True)
+    p.stdin.close()
+    p.wait()
+    print("done", out_path, flush=True)
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--still", default="")
     ap.add_argument("--out", default="/tmp")
+    ap.add_argument("--video", default="")
+    ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--subframes", type=int, default=3)
+    ap.add_argument("--shutter", type=float, default=0.60)
+    ap.add_argument("--crf", type=int, default=16)
+    ap.add_argument("--t0", type=float, default=0.0)
+    ap.add_argument("--t-end", type=float, default=14.5)
     a = ap.parse_args()
     if a.still:
         render_stills([float(v) for v in a.still.split(",")], a.out)
+    if a.video:
+        render_video(a.video, a.fps, a.subframes, a.shutter, a.crf, a.t_end, a.t0)

@@ -352,5 +352,19 @@ python3 tools/flyover/film.py --still 0,1.6,2.5,5,6.5,9.3,11
 على `z 369` (نص الهيرو الأعلى) · عنوان القسم التاني يعدّي المركز عند 1.6s · الفوتر
 عند 8.0s · شريط الأوفر헤ッド = الصفحة كلها في 1110px (bottom على 42px من تحت).
 
+**الريندر الكامل:**
+```bash
+python3 tools/flyover/audio.py /tmp/fly-track.wav          # الصوت (كله مُركّب)
+FFMPEG=… python3 tools/flyover/film.py --video /tmp/silent.mp4 \
+    --fps 60 --subframes 3 --shutter 0.6 --crf 16          # 870 فريم + موشن بلر
+ffmpeg -i /tmp/silent.mp4 -i /tmp/fly-track.wav -c:v copy -c:a aac -b:a 192k \
+    -shortest -movflags +faststart scene/assets/flyover/flyover.mp4
+```
+الناتج: `scene/assets/flyover/flyover.mp4` — 1440×1152 · 60fps · 14.5s · H.264 High + AAC،
+3.3MB فيديو. الريندر بياخد ~40 دقيقة على نواتين (الموشن بلر 3 سبفريم × 870 فريم).
+
+**الصوت:** درون منخفض + هواء استوديو، whoosh عند 8.66 (الطلوع) و9.80 (الغطة)،
+**الهيت على 9.97** بالظبط (120→42Hz + كليك)، وبعدها باد دافي لحد الآخر.
+
 **انحرافات مقصودة عن الـspec** (لأن الأرقام دي متحسوبة لكاميرا أبعد):
 ارتفاعات الرفع ×0.36 وزوايا الوقوف ×0.5 — غير كده الكروت بتغطي الكادر بالكامل.
