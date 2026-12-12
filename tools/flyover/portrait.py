@@ -115,10 +115,44 @@ def build():
 
 
 # ---------------------------------------------------------------- camera
+# ---------------------------------------------------------------- beat grid
+# transients measured on the final cut of the song (25 ms RMS envelope):
+# (time in the film, strength 0..1)
+ACCENTS = [(0.20, 0.66), (1.60, 0.54), (2.30, 0.36), (2.95, 0.34), (3.70, 0.34),
+           (4.38, 0.64), (5.78, 0.38), (6.50, 0.39), (7.18, 0.34), (7.95, 0.32),
+           (8.58, 0.92), (9.48, 0.51), (9.98, 0.98), (10.88, 0.44), (11.23, 0.53)]
+PUNCH = 0.018            # lens push on every beat (%)
+BREATH = 1.5             # px the camera floats forward/back on the beat
+BEAT = 0.70              # s between beats (86 bpm)
+SHAKE_HIT = 9.98         # the card lands here: one 2 px jolt, no more
+
+
+def accent_env(t, decay=0.20):
+    """sum of decaying pulses on every musical beat, 0..1.3"""
+    v = 0.0
+    for ta, st in ACCENTS:
+        if 0.0 <= t - ta < 1.1:
+            v += st * math.exp(-(t - ta) / decay)
+    return min(v, 1.3)
+
+
+def breath_at(t):
+    """speed breathing, phase-locked to the grid; tapers in and out so the
+    scripted moves (rise, strip, dive, card) are untouched"""
+    if t < 0.30 or t > 8.15:
+        return 0.0
+    g = F.smooth((t - 0.30) / 0.90) * (1 - F.smooth((t - 7.55) / 0.60))
+    return -BREATH * g * math.sin(2 * math.pi * (t - 0.20) / BEAT)
+
+
+def punch_scale(t):
+    return 1.0 + PUNCH * accent_env(t)
+
+
 def cam_at(t):
-    zc = Z0 + F.z_of(t)
+    zc = Z0 + F.z_of(t) + breath_at(t)
     if t <= 8.30:
-        dist = F.lerp(F.D0, F.D1, F.smooth((t - 0.15) / 7.6))
+        dist = F.lerp(F.D0, F.D1, F.smooth((t - 0.15) / 7.6)) / punch_scale(t)
         return F.Cam(zc, dist, F.TILT)
 
     if t < 9.25:                                    # rise: log zoom out, flatten
@@ -126,7 +160,7 @@ def cam_at(t):
         prog = F.smooth(u)
         d0 = F.lerp(F.D0, F.D1, F.smooth((8.3 - 0.15) / 7.6))
         d1 = F.FOCAL / STRIP_S
-        dist = math.exp(F.lerp(math.log(d0), math.log(d1), prog))
+        dist = math.exp(F.lerp(math.log(d0), math.log(d1), prog)) / punch_scale(t)
         tilt = F.TILT * (1 - F.smooth((t - 8.15) / 0.80))
         zt = F.lerp(Z0 + F.z_of(8.30), PH_H / 2, prog)
         cam = F.Cam(zt, dist, tilt)
@@ -139,8 +173,11 @@ def cam_at(t):
 
     if t < 9.47:                                    # overhead strip, creep 3.5%
         p = (t - 9.25) / 0.22
-        s = STRIP_S * (1 + 0.035 * p)
+        s = STRIP_S * (1 + 0.035 * p) * punch_scale(t)
+        top = (PH - 42) - PH_H * s / punch_scale(t) - (PH_H * STRIP_S * (punch_scale(t) - 1)) / 2 - PH_H * s * 0.035 * p
+        top = (PH - 42) - PH_H * STRIP_S * (1 + 0.035 * p) * punch_scale(t)
         top = (PH - 42) - PH_H * s
+        top += PH_H * STRIP_S * (1 + 0.035 * p) * (punch_scale(t) - 1) / 2
         return F.Cam(0, 9000, 0, flat=(s, top, F.PAGE_CX))
 
     if t < 9.97:                                    # dive to the face card
@@ -152,10 +189,14 @@ def cam_at(t):
         top_from = (PH - 42) - PH_H * s_from
         top_to = CARD_TOP - CROP_Z0 * CARD_S
         top = F.lerp(top_from, top_to, F.smooth(F.clamp(p / 0.45)))
-        return F.Cam(0, 9000, 0, flat=(s, top, F.PAGE_CX))
+        pk = punch_scale(t)
+        top -= (PH_H * s * (pk - 1)) / 2
+        return F.Cam(0, 9000, 0, flat=(s * pk, top, F.PAGE_CX))
 
     creep = 1 + 0.02 * F.smooth((t - 10.6) / 3.9)
-    return F.Cam(0, 9000, 0, flat=(CARD_S * creep, CARD_TOP - CROP_Z0 * CARD_S * creep, F.PAGE_CX))
+    s_c = CARD_S * creep * punch_scale(t)
+    return F.Cam(0, 9000, 0, flat=(s_c, CARD_TOP - CROP_Z0 * s_c + (CARD_H - CROP_H * s_c) / 2,
+                                   F.PAGE_CX))
 
 
 # ---------------------------------------------------------------- scene
@@ -178,6 +219,7 @@ class PortraitScene(F.Scene):
     def render(self, t):
         cam = cam_at(t)
         frame = self.floor.copy()
+        frame = self._jolt(frame, t)
         if t >= 9.97:
             return self.card(t)
         if cam.flat is None:
@@ -193,6 +235,18 @@ class PortraitScene(F.Scene):
                 frame = self.draw_piece(frame, cam, pc, lift, ang)
             return frame
         return self.flat_photo(t, cam)
+
+    def _jolt(self, frame, t):
+        """the card hit: a 2 px downward jolt over ~4 frames, then still"""
+        if t < SHAKE_HIT or t > SHAKE_HIT + 0.30:
+            return frame
+        dy = int(round(2.4 * math.exp(-(t - SHAKE_HIT) / 0.045)))
+        if dy <= 0:
+            return frame
+        out = np.empty_like(frame)
+        out[dy:] = frame[:-dy]
+        out[:dy] = frame[0]
+        return out
 
     # ---- overhead / dive: the photo as a card, cropped to the face
     def flat_photo(self, t, cam):
