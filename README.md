@@ -389,6 +389,11 @@ ffmpeg -i /tmp/pp-silent.mp4 -i /tmp/fly-track.wav -c:v copy -c:a aac -b:a 192k 
 | `STRIP_S` | (1152−96)/1699 | الصورة كلها في شريط الأوفر헤دد بهوامش |
 | `CROP_*` | 285 / 862 / 1018 | كروب الوش + عرض الكارت |
 
+**الصوت:** مقطوع من `scene/assets/song-source.mp4` من **1.58 ث** لـ16.08 ث —
+الضربة (transient +19dB) بتقع على **9.90–9.97 ث** بالظبط، لحظة نزول الكارت.
+`track-song.m4a` هو المسار النهائي (+1.9dB، fade in 0.20، fade out 0.75).
+نسخة بالتصميم الصوتي المبني (درون + whoosh + هيت) محفوظة كـ`film-sounddesign.mp4`.
+
 الناتج: `scene/assets/flyover/portrait/film.mp4` — 1440×1152 · 60fps · 14.5s ·
 H.264 High + AAC. القطع (العينين والـbow tie) محفوظة في `out-portrait/pieces/` بس
 مش مرفوعة في الفيلم: رفعها من صورة مطبوعة بيبان كنسخة مكرّرة أو شرايب inpaint.
