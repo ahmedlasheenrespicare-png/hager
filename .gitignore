@@ -12,3 +12,7 @@ dist/
 
 # Logs
 npm-debug.log*
+
+# Python
+__pycache__/
+*.pyc
