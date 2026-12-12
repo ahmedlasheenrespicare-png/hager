@@ -366,5 +366,32 @@ ffmpeg -i /tmp/silent.mp4 -i /tmp/fly-track.wav -c:v copy -c:a aac -b:a 192k \
 **الصوت:** درون منخفض + هواء استوديو، whoosh عند 8.66 (الطلوع) و9.80 (الغطة)،
 **الهيت على 9.97** بالظبط (120→42Hz + كليك)، وبعدها باد دافي لحد الآخر.
 
+
+### نفس الفيلم على صورة (portrait)
+
+`tools/flyover/portrait.py` بيستورد `film.py` ويستبدل بالمقاسات المطلوبة: الصورة
+بتتطبع على نفس أرضية الاستوديو، والكاميرا تتحرك من أعلى الراس لحد الـbow tie،
+بعدها بترتفع (شريط أفقي بالصورة كاملة)، وتغوص على كروب للوش، وتقع ككارت فيه
+`LASHiN` · Ahmed Lashin · 2027. الصورة نفسها ما بتتعدلش (B&W زي ما هي).
+
+```bash
+python3 tools/flyover/portrait.py --build                 # base/flat + القطع + manifest
+python3 tools/flyover/portrait.py --still 0,1.6,2.5,5,6.5,9.3,11 --out /tmp/pp
+FFMPEG=… python3 tools/flyover/portrait.py --video /tmp/pp-silent.mp4 --subframes 3 --crf 16
+ffmpeg -i /tmp/pp-silent.mp4 -i /tmp/fly-track.wav -c:v copy -c:a aac -b:a 192k \
+    -shortest -movflags +faststart scene/assets/flyover/portrait/film.mp4
+```
+
+| ثابت | القيمة | ليه |
+|---|---|---|
+| `Z0` / `CRUISE` | 820 / 62 | الكاميرا تبدأ أعمق وتمشي أبطأ من صفحة اللاندنج |
+| `D0 → D1` | 1780 → 1300 | العدسة **تقرّب** بدل ما تبعد، فالفريم يفضل مليان لحد آخر الصورة |
+| `STRIP_S` | (1152−96)/1699 | الصورة كلها في شريط الأوفر헤دد بهوامش |
+| `CROP_*` | 285 / 862 / 1018 | كروب الوش + عرض الكارت |
+
+الناتج: `scene/assets/flyover/portrait/film.mp4` — 1440×1152 · 60fps · 14.5s ·
+H.264 High + AAC. القطع (العينين والـbow tie) محفوظة في `out-portrait/pieces/` بس
+مش مرفوعة في الفيلم: رفعها من صورة مطبوعة بيبان كنسخة مكرّرة أو شرايب inpaint.
+
 **انحرافات مقصودة عن الـspec** (لأن الأرقام دي متحسوبة لكاميرا أبعد):
 ارتفاعات الرفع ×0.36 وزوايا الوقوف ×0.5 — غير كده الكروت بتغطي الكادر بالكامل.

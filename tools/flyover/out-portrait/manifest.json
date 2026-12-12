@@ -1,0 +1,33 @@
+{
+ "width": 1440,
+ "height": 1699,
+ "scale": 1.5,
+ "brand": "LASHiN",
+ "base": "/home/user/hager/tools/flyover/out-portrait/base.png",
+ "pieces": [
+  {
+   "id": "eyes",
+   "x": 347,
+   "y": 640,
+   "w": 787,
+   "h": 210,
+   "lift": 0.0,
+   "angle": 0.0,
+   "shadow": false,
+   "soft": false,
+   "file": "/home/user/hager/tools/flyover/out-portrait/pieces/eyes.png"
+  },
+  {
+   "id": "bow",
+   "x": 405,
+   "y": 1470,
+   "w": 683,
+   "h": 229,
+   "lift": 0.0,
+   "angle": 0.0,
+   "shadow": true,
+   "soft": false,
+   "file": "/home/user/hager/tools/flyover/out-portrait/pieces/bow.png"
+  }
+ ]
+}

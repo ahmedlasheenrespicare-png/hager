@@ -249,7 +249,7 @@ class Scene:
                         [pc["img"].shape[1], pc["img"].shape[0]], [0, pc["img"].shape[0]]], np.float64)
         M = cv2.getPerspectiveTransform(src.astype(np.float32), q[:, :2].astype(np.float32))
         centre_depth = float(np.mean(q[:, 2]))
-        r = blur_radius(centre_depth)
+        r = 0.0 if pc.get("soft") is False else blur_radius(centre_depth)
         img = pc["img"]
         if r > 0.6:
             img = blur_fast(img, r * 0.55)
@@ -305,9 +305,15 @@ class Scene:
         M = (M / M[2, 2]).astype(np.float64)
         warped = cv2.warpPerspective(src, M, (W, H), flags=cv2.INTER_LINEAR,
                                      borderMode=cv2.BORDER_CONSTANT, borderValue=(255, 255, 255))
-        cov = cv2.warpPerspective(np.ones((y1 - y0, src.shape[1]), np.float32), M, (W, H),
-                                  flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
-                                  borderValue=0)
+        alpha = getattr(self, "page_alpha", None)
+        if alpha is not None:
+            cov = cv2.warpPerspective(alpha[y0:y1].astype(np.float32) / 255.0, M, (W, H),
+                                      flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
+                                      borderValue=0)
+        else:
+            cov = cv2.warpPerspective(np.ones((y1 - y0, src.shape[1]), np.float32), M, (W, H),
+                                      flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT,
+                                      borderValue=0)
         cov = np.clip(cov, 0, 1)
         warped, _ = dof_page(warped, cam)
         return frame * (1 - cov[..., None]) + warped * cov[..., None]
@@ -340,7 +346,7 @@ class Scene:
     def page_floor_shadow(self, frame, cam):
         """the page's soft wide shadow on the floor (offset a hair down-page)"""
         z_top, z_bot = visible_z(cam)
-        z_top, z_bot = max(0.0, z_top - 140), min(cam_page_bottom, z_bot + 140)
+        z_top, z_bot = max(0.0, z_top - 30), min(cam_page_bottom, z_bot + 30)
         quad = np.array([[0, 0, z_top], [1440, 0, z_top], [1440, 0, z_bot], [0, 0, z_bot]])
         q = cam.project(quad)
         if (q[:, 2] <= 60).any():
