@@ -1,0 +1,228 @@
+{
+ "width": 1440,
+ "height": 6200,
+ "scale": 1.5,
+ "brand": "LASHiN",
+ "pieces": [
+  {
+   "id": "button",
+   "x": 152,
+   "y": 486,
+   "w": 214,
+   "h": 56,
+   "lift": 12.24,
+   "angle": 13.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/button.png"
+  },
+  {
+   "id": "chip0",
+   "x": 390,
+   "y": 494,
+   "w": 96,
+   "h": 40,
+   "lift": 22.32,
+   "angle": 15.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/chip0.png"
+  },
+  {
+   "id": "chip1",
+   "x": 390,
+   "y": 494,
+   "w": 100,
+   "h": 40,
+   "lift": 22.32,
+   "angle": 15.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/chip1.png"
+  },
+  {
+   "id": "chip2",
+   "x": 502,
+   "y": 494,
+   "w": 84,
+   "h": 40,
+   "lift": 22.32,
+   "angle": 15.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/chip2.png"
+  },
+  {
+   "id": "phone",
+   "x": 812,
+   "y": 148,
+   "w": 420,
+   "h": 700,
+   "lift": 9.36,
+   "angle": 9.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/phone.png"
+  },
+  {
+   "id": "work0",
+   "x": 152,
+   "y": 1180,
+   "w": 348,
+   "h": 470,
+   "lift": 42.48,
+   "angle": 23.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/work0.png"
+  },
+  {
+   "id": "work1",
+   "x": 524,
+   "y": 1180,
+   "w": 348,
+   "h": 470,
+   "lift": 42.48,
+   "angle": 23.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/work1.png"
+  },
+  {
+   "id": "work2",
+   "x": 896,
+   "y": 1180,
+   "w": 348,
+   "h": 470,
+   "lift": 42.48,
+   "angle": 23.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/work2.png"
+  },
+  {
+   "id": "fchip0",
+   "x": 790,
+   "y": 2150,
+   "w": 244,
+   "h": 72,
+   "lift": 15.84,
+   "angle": 15.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/fchip0.png"
+  },
+  {
+   "id": "fchip1",
+   "x": 1052,
+   "y": 2150,
+   "w": 244,
+   "h": 72,
+   "lift": 20.16,
+   "angle": 18.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/fchip1.png"
+  },
+  {
+   "id": "fchip2",
+   "x": 790,
+   "y": 2262,
+   "w": 244,
+   "h": 72,
+   "lift": 24.48,
+   "angle": 21.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/fchip2.png"
+  },
+  {
+   "id": "fchip3",
+   "x": 1052,
+   "y": 2262,
+   "w": 244,
+   "h": 72,
+   "lift": 28.799999999999997,
+   "angle": 24.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/fchip3.png"
+  },
+  {
+   "id": "feature",
+   "x": 152,
+   "y": 2430,
+   "w": 1136,
+   "h": 340,
+   "lift": 10.799999999999999,
+   "angle": 11.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/feature.png"
+  },
+  {
+   "id": "card0",
+   "x": 152,
+   "y": 3170,
+   "w": 554,
+   "h": 290,
+   "lift": 9.36,
+   "angle": 8.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/card0.png"
+  },
+  {
+   "id": "card1",
+   "x": 734,
+   "y": 3170,
+   "w": 554,
+   "h": 290,
+   "lift": 9.36,
+   "angle": 8.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/card1.png"
+  },
+  {
+   "id": "card2",
+   "x": 152,
+   "y": 3500,
+   "w": 554,
+   "h": 290,
+   "lift": 9.36,
+   "angle": 8.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/card2.png"
+  },
+  {
+   "id": "card3",
+   "x": 734,
+   "y": 3500,
+   "w": 554,
+   "h": 290,
+   "lift": 9.36,
+   "angle": 8.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/card3.png"
+  },
+  {
+   "id": "testimonial",
+   "x": 152,
+   "y": 4680,
+   "w": 1136,
+   "h": 400,
+   "lift": 40.32,
+   "angle": 15.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/testimonial.png"
+  },
+  {
+   "id": "post0",
+   "x": 152,
+   "y": 5300,
+   "w": 554,
+   "h": 200,
+   "lift": 12.24,
+   "angle": 10.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/post0.png"
+  },
+  {
+   "id": "post1",
+   "x": 734,
+   "y": 5300,
+   "w": 554,
+   "h": 200,
+   "lift": 12.24,
+   "angle": 10.0,
+   "shadow": true,
+   "file": "/home/user/hager/tools/flyover/out/pieces/post1.png"
+  }
+ ]
+}
