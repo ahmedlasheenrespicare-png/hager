@@ -1,0 +1,7 @@
+# Toolchain for tools/ (video render pipeline)
+pillow>=10
+numpy>=1.24
+fonttools>=4.40
+brotli>=1.0
+uharfbuzz>=0.37
+imageio-ffmpeg>=0.4
