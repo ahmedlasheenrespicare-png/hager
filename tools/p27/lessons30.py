@@ -37,14 +37,9 @@ FADE_OUT = (27.60, 29.20)
 TOP_AT = [3.32, 3.70, 4.90, 5.30, 6.94]
 RULE_AT = 8.45
 FLIP_AT = 14.75
-FLIP_LEN = 0.80        # the reference takes ~0.8 s: a rise, not a snap
+FLIP_LEN = 1.05        # the 7 drops in from above, slowly
 FLIP_LAND = FLIP_AT + FLIP_LEN
-SEVEN_SMALL = 0.62      # the 7 waits under the line, nearly touching it
-SEVEN_GAP = 22          # px between the line's baseline and the waiting 7
 BOT_AT = [20.30, 21.90, 22.30]
-
-# the waiting 7 breathes on these onsets, louder as the flip gets closer
-BREATHS = [(10.05, 0.030), (10.82, 0.040), (11.63, 0.050), (13.20, 0.060), (14.38, 0.070)]
 
 # platform-safe margins: clear of the top tabs and the bottom caption bar
 TOP_Y, RULE_Y, BOT_Y = 200, 1572, 1600
@@ -144,20 +139,9 @@ def _place(dst, spr, cx, bottom, scale, alpha):
     dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - a) + CREAM[None, None, :] * a
 
 
-def _breath(t):
-    """a soft swell of the waiting 7 on the onsets before the flip"""
-    a = 0.0
-    for t0, amp in BREATHS:
-        u = (t - t0) / 0.55
-        if 0.0 <= u <= 1.0:
-            a += amp * math.sin(math.pi * u)
-    return a
-
-
 def year(plate, t, st):
-    """what the reference does: a small 7 waits under the year's last digit,
-    then it rises and grows into the line while the 6 is pushed up out of it,
-    shrinking as it goes"""
+    """the 7 drops in from above the line while the 6 dissolves where it
+    stands — a descent and a cross-dissolve, no slot-machine roll"""
     x, y, w, h = SLOT
     cx, base = x + w / 2, y + h
     six, seven = st["six"], st["seven"]
@@ -166,25 +150,20 @@ def year(plate, t, st):
     if st.get("no26"):                               # always the poster's own year
         _place(out, seven, cx, base, 1.0, 1.0)
         return out
-
-    small = SEVEN_SMALL + _breath(t)
-    small_h = small * h
-    rest_bottom = base + SEVEN_GAP + small_h          # the 7 parked under the line
     if t < FLIP_AT:
         _place(out, six, cx, base, 1.0, 1.0)
-        _place(out, seven, cx, rest_bottom, small, 1.0)
         return out
 
     p = min(1.0, (t - FLIP_AT) / FLIP_LEN)
-    e = p * p * p * (p * (p * 6 - 15) + 10)           # smootherstep: slow in, slow out
-    # the incoming 7 rises out of the floor and grows into the slot
-    _place(out, seven, cx, rest_bottom + (base - rest_bottom) * e,
-           small + (1.0 - small) * e, 1.0)
-    # the outgoing 6 is pushed up and away, shrinking, until it is gone
-    # the 6 is pushed up and aside, shrinks, and hangs there as a ghost
-    tt = t - FLIP_AT
-    a6 = 1.0 if tt < 0.22 else max(0.0, 1.0 - (tt - 0.22) / 0.52) ** 1.1
-    _place(out, six, cx - 0.35 * w * e, base - 0.62 * h * e, 1.0 - 0.45 * e, a6)
+    e = p * p * p * (p * (p * 6 - 15) + 10)           # smootherstep: the descent is gradual
+    # the 7 comes down from above the line, fading in as it enters
+    start = base - 1.15 * h
+    a7 = min(1.0, p / 0.28)
+    a7 = a7 * a7 * (3 - 2 * a7)
+    _place(out, seven, cx, start + (base - start) * e, 1.0, a7)
+    # the 6 dissolves where it stands while the 7 passes over it
+    a6 = 1.0 - min(1.0, max(0.0, (p - 0.12) / 0.76)) ** 1.15
+    _place(out, six, cx, base, 1.0 - 0.05 * e, a6)
     return out
 
 
