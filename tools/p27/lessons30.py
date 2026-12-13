@@ -44,6 +44,12 @@ BOT_AT = [16.38, 17.75, 19.53]
 # platform-safe margins: clear of the top tabs and the bottom caption bar
 TOP_Y, RULE_Y, BOT_Y = 200, 1572, 1600
 
+# the poster's "خيال": a mirrored copy under the baseline — squashed, blurred and
+# faded. Numbers measured off the poster itself (the floor is +40 luma just under
+# the baseline and back to the wall by ~200 px).
+REF_SQUASH, REF_A0, REF_TAU, REF_LEN = 0.42, 0.22, 140.0, 200.0
+SIX_SRC = os.path.join(ASSETS, "six-source.webp")
+
 NO26 = False
 
 SLOT = (592, 263, 157, 521)          # x, y, w, h of the last digit in the plate
@@ -51,16 +57,19 @@ RC_DIGIT = os.path.join(ROOT, "scene", "assets", "fonts", "RobotoCondensed-Regul
 
 
 # ---------------------------------------------------------------- assets
-def _six(font_path, w, h):
-    """a 6 in the plate's own hand: Roboto Condensed Bold, squeezed into the
-    slot the poster's digits already occupy"""
-    f = ImageFont.truetype(font_path, 940)
-    img = Image.new("L", (1400, 1400), 0)
-    ImageDraw.Draw(img).text((100, 100), "6", font=f, fill=255)
-    a = np.asarray(img).astype(np.float32) / 255.0
-    ys, xs = np.where(a > 0.5)
-    g = a[ys.min():ys.max() + 1, xs.min():xs.max() + 1]
-    return cv2.resize(g, (w, h), interpolation=cv2.INTER_AREA)
+def _six_from_source(path, w, h):
+    """lift the 6 out of the client's frame (it is already the poster's own
+    hand and its aspect matches the slot exactly), and normalise it to the slot"""
+    a = np.asarray(Image.open(path).convert("RGB")).astype(np.float32)
+    sub = a[250:1150, 760:1088]
+    cream = float(CREAM.mean())
+    lum = sub.mean(2)
+    m = np.linalg.norm(sub - CREAM, axis=2) < 80
+    ys, xs = np.where(m)
+    y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+    wall = float(np.median(lum[~m]))
+    alpha = np.clip((lum - wall) / (cream - wall), 0, 1)[y0:y1, x0:x1]
+    return cv2.resize(alpha, (w, h), interpolation=cv2.INTER_AREA)
 
 
 def build():
@@ -72,12 +81,13 @@ def build():
     x, y, w, h = SLOT
 
     seven = soft[y:y + h, x:x + w]
-    six = _six(RC_DIGIT, w, h)
+    six = _six_from_source(SIX_SRC, w, h)
 
-    # erase the 7: every row of the slot is filled from the wall on either side
+    # erase the 7 *and its reflected ghost* on the floor: every row of the
+    # column is filled from the wall on either side
     plate = base.copy()
-    x0, x1 = x - 7, x + w + 7
-    for yy in range(y - 5, y + h + 5):
+    x0, x1 = x - 14, x + w + 14
+    for yy in range(y - 5, y + h + int(REF_LEN) + 30):
         k = np.linspace(0, 1, x1 - x0 + 1).reshape(-1, 1)
         plate[yy, x0:x1 + 1] = base[yy, x0][None, :] * (1 - k) + base[yy, x1][None, :] * k
 
@@ -135,6 +145,33 @@ def _place(dst, spr, cx, bottom, scale, alpha):
     dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - a) + CREAM[None, None, :] * a
 
 
+def _blend(dst, arr, x, y, k=1.0):
+    h, w = arr.shape
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(dst.shape[1], x + w), min(dst.shape[0], y + h)
+    if x1 <= x0 or y1 <= y0:
+        return
+    a = arr[y0 - y:y1 - y, x0 - x:x1 - x][..., None] * k
+    dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - a) + CREAM[None, None, :] * a
+
+
+def _digit(dst, spr, cx, bottom, scale, alpha):
+    """a digit and its خيال: mirrored, squashed, blurred, faded with depth"""
+    if scale <= 0.02 or alpha <= 0.01:
+        return
+    _place(dst, spr, cx, bottom, scale, alpha)
+    h, w = spr.shape
+    nw = max(1, int(round(w * scale)))
+    nh = max(1, int(round(h * scale * REF_SQUASH)))
+    r = cv2.resize(spr[::-1], (nw, nh),
+                   interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
+    r = cv2.GaussianBlur(r, (0, 0), max(1.2, 3.0 * scale))
+    dy = h * REF_SQUASH * np.arange(nh) / max(1, nh - 1)      # plate px below the baseline
+    fall = REF_A0 * np.exp(-dy / REF_TAU) * np.clip((REF_LEN - dy) / 60.0, 0.0, 1.0)
+    _blend(dst, r * fall[:, None].astype(np.float32), int(round(cx - nw / 2)),
+           int(round(bottom)), alpha)
+
+
 def year(plate, t, st):
     """the 7 drops in from above the line while the 6 dissolves where it
     stands — a descent and a cross-dissolve, no slot-machine roll"""
@@ -144,10 +181,10 @@ def year(plate, t, st):
     out = plate.copy()
 
     if st.get("no26"):                               # always the poster's own year
-        _place(out, seven, cx, base, 1.0, 1.0)
+        _digit(out, seven, cx, base, 1.0, 1.0)
         return out
     if t < FLIP_AT:
-        _place(out, six, cx, base, 1.0, 1.0)
+        _digit(out, six, cx, base, 1.0, 1.0)
         return out
 
     p = min(1.0, (t - FLIP_AT) / FLIP_LEN)
@@ -156,10 +193,10 @@ def year(plate, t, st):
     start = base - 1.15 * h
     a7 = min(1.0, p / 0.28)
     a7 = a7 * a7 * (3 - 2 * a7)
-    _place(out, seven, cx, start + (base - start) * e, 1.0, a7)
+    _digit(out, seven, cx, start + (base - start) * e, 1.0, a7)
     # the 6 dissolves where it stands while the 7 passes over it
     a6 = 1.0 - min(1.0, max(0.0, (p - 0.12) / 0.76)) ** 1.15
-    _place(out, six, cx, base, 1.0 - 0.05 * e, a6)
+    _digit(out, six, cx, base, 1.0 - 0.05 * e, a6)
     return out
 
 
