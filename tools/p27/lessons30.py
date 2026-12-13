@@ -37,8 +37,8 @@ TOP_AT = [3.32, 3.70, 4.90, 5.30, 8.45]
 RULE_AT = 10.82
 FLIP_AT = 14.75
 FLIP_LEN = 0.80        # the reference takes ~0.8 s: a rise, not a snap
-SEVEN_SMALL = 0.42      # the 7 waits under the line at 42 % — the reference's "correction"
-SEVEN_GAP = 46          # px between the line's baseline and the small 7
+SEVEN_SMALL = 0.62      # the 7 waits under the line, nearly touching it
+SEVEN_GAP = 22          # px between the line's baseline and the waiting 7
 BOT_AT = [20.30, 21.90, 22.30]
 
 SLOT = (592, 263, 157, 521)          # x, y, w, h of the last digit in the plate
@@ -152,8 +152,10 @@ def year(plate, t, st):
     _place(out, seven, cx, rest_bottom + (base - rest_bottom) * e,
            SEVEN_SMALL + (1.0 - SEVEN_SMALL) * e, 1.0)
     # the outgoing 6 is pushed up and away, shrinking, until it is gone
-    a6 = 1.0 if e < 0.45 else 1.0 - min(1.0, (e - 0.45) / 0.55) ** 1.2
-    _place(out, six, cx, base - 0.80 * h * e, 1.0 - 0.45 * e, a6)
+    # the 6 is pushed up and aside, shrinks, and hangs there as a ghost
+    tt = t - FLIP_AT
+    a6 = 1.0 if tt < 0.40 else max(0.0, 1.0 - (tt - 0.40) / 0.85) ** 1.1
+    _place(out, six, cx - 0.35 * w * e, base - 0.62 * h * e, 1.0 - 0.45 * e, a6)
     return out
 
 
