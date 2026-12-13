@@ -367,6 +367,30 @@ ffmpeg -i /tmp/silent.mp4 -i /tmp/fly-track.wav -c:v copy -c:a aac -b:a 192k \
 **الهيت على 9.97** بالظبط (120→42Hz + كليك)، وبعدها باد دافي لحد الآخر.
 
 
+
+### «THANK YOU FOR THE LESSONS» — نوع بيتحرك على الموسيقى (p27-lessons)
+
+بوستر 2027 الجديد (768×1641) في `scene/assets/p27-lessons/poster.png`. الخط **مش
+مُحاكى**: بيتقص من الصورة نفسها (مفتاح لوني على `#F4E3C2`) ويترسم كلير في
+`type.npz`، والسطرين بيتشالوا من البلاطة (الحيطة سادة، فالمسح نضيف) — الصورة
+نفسها ما بتتلوّنش ولا بتتعالج، الكاميرا هي اللي بتتحرك.
+
+```bash
+python3 tools/p27/lessons.py --build                    # بلاطة + سبرايتات الخط
+python3 tools/p27/lessons.py --still 0.6,3.7,5.9,11 --out /tmp/p27
+FFMPEG=… python3 tools/p27/lessons.py --video /tmp/lessons-silent.mp4
+ffmpeg -i /tmp/lessons-silent.mp4 -i /tmp/les.m4a -map 0:v -map 1:a \
+    -c:v copy -c:a copy -shortest -movflags +faststart scene/assets/p27-lessons/lessons.mp4
+```
+
+**التزامن (مقيس، مش تقديري):** كل كلمة بتنزل على ترانزينت موجود فعلًا في التراك —
+THANK 2.75 · YOU 3.58 · FOR 3.95 · THE 4.35 · LESSONS 5.75 · الخط الأفقي 7.53 ·
+A 8.30 · NEW 9.88 · BEGINNING 10.28 (فرق أقصى 0.02 ث). الصوت مقطوع من
+`music.m4a` من 12.0 لـ27.0 (آخر التراك صمت) +7dB وفيد أوت 0.9.
+
+الناتج: `scene/assets/p27-lessons/lessons.mp4` — 1080×1920 · 60fps · 15.0s ·
+H.264 High + AAC 192k · 5MB.
+
 ### نفس الفيلم على صورة (portrait)
 
 `tools/flyover/portrait.py` بيستورد `film.py` ويستبدل بالمقاسات المطلوبة: الصورة
