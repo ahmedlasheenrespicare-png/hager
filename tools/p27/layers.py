@@ -27,31 +27,58 @@ REF_SQUASH, REF_A0, REF_TAU, REF_LEN = 0.42, 0.22, 140.0, 200.0
 
 # a loose hull around him, 4-8 px outside the silhouette; the cream key does
 # the precise work, the hull only stops the wall from coming along
-HULL = [(400, 318), (470, 310), (534, 320), (534, 1300), (524, 1390), (500, 1428),
-        (450, 1450), (380, 1452), (322, 1430), (296, 1394), (284, 1340), (288, 1282),
-        (280, 1222), (268, 1162), (258, 1092), (256, 1020), (258, 950), (266, 890),
-        (282, 832), (300, 790), (288, 762), (270, 712), (266, 660), (270, 600),
-        (284, 552), (312, 512), (345, 488), (372, 470), (388, 440), (392, 380)]
+HULL = [(435, 338), (455, 331), (475, 333), (492, 342), (503, 360), (510, 385),
+        (514, 415), (516, 445), (521, 472), (528, 500), (534, 540), (534, 1300),
+        (524, 1390), (500, 1428), (450, 1450), (380, 1452), (322, 1430),
+        (296, 1394), (284, 1340), (288, 1282), (280, 1222), (268, 1162),
+        (258, 1092), (256, 1020), (258, 950), (266, 890), (282, 832), (300, 790),
+        (288, 762), (270, 712), (266, 660), (270, 600), (284, 552), (312, 512),
+        (345, 488), (372, 470), (388, 440), (398, 400), (410, 368), (422, 348)]
 
 
-def cream_key(img):
-    """the printed type: bright, warm, unsaturated — his skin is redder/darker"""
+def cream_key(img, grow=2):
+    """the printed type: bright, warm, unsaturated — his skin is redder/darker.
+    Grown by a couple of px so the type's own soft edge never travels with him."""
     R, G, B = img[..., 0], img[..., 1], img[..., 2]
-    return (R > 210) & (G > 185) & (B > 175)
+    m = ((R > 210) & (G > 185) & (B > 175)).astype(np.uint8)
+    if grow:
+        m = cv2.dilate(m, np.ones((2 * grow + 1, 2 * grow + 1), np.uint8))
+    return m > 0
 
 
 def man_mask(img):
+    """his silhouette, found by GrabCut inside a generous hull and then cut
+    again by the cream key so the printed type never travels with him"""
     h, w = img.shape[:2]
     hull = np.zeros((h, w), np.uint8)
     cv2.fillPoly(hull, [np.array(HULL, np.int32)], 1)
     hull = cv2.dilate(hull, np.ones((13, 13), np.uint8))
+    cream = cream_key(img, grow=2)
 
-    m = (hull > 0) & (~cream_key(img))
-    m = m.astype(np.uint8)
-    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
-    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
+    gc = np.full((h, w), cv2.GC_PR_BGD, np.uint8)
+    gc[hull == 0] = cv2.GC_BGD
+    gc[cream] = cv2.GC_BGD
+    gc[(hull > 0) & (~cream)] = cv2.GC_PR_FGD
+    for (yy, xx) in ((392, 452), (470, 470), (640, 400), (700, 350),
+                     (980, 330), (1200, 360), (1345, 322), (860, 430)):
+        cv2.circle(gc, (xx, yy), 7, cv2.GC_FGD, -1)
+    # his head and hair are the one place where his colour and the wall's are
+    # the same: give the segmenter the shape so the tuft is never lost
+    head = np.zeros((h, w), np.uint8)
+    cv2.ellipse(head, (461, 420), (50, 50), 0, 0, 360, 1, -1)
+    cv2.fillPoly(head, [np.array([(468, 330), (496, 326), (506, 338), (505, 366),
+                                  (466, 366)], np.int32)], 1)   # the tuft
+    gc[(head > 0) & (~cream)] = cv2.GC_FGD
+    bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
+    cv2.grabCut(cv2.cvtColor(np.clip(img, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR),
+                gc, None, bgd, fgd, 5, cv2.GC_INIT_WITH_MASK)
+    m = np.where((gc == cv2.GC_FGD) | (gc == cv2.GC_PR_FGD), 1, 0).astype(np.uint8)
+    m[hull == 0] = 0
+    m[cream] = 0
 
-    # fill any interior hole (his face, his hands) that the open cut through
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    m = cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    # interior holes (a gap between arm and body, his face inside the hair)
     ff = m.copy()
     mask2 = np.zeros((h + 2, w + 2), np.uint8)
     for seed in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
@@ -79,6 +106,19 @@ def build():
     fade = np.clip((1470.0 - np.arange(h, dtype=np.float32)) / 90.0, 0, 1)
     a[:, :DOOR[0]] *= fade[:, None]
 
+    # the outermost pixels of the cut are a mix of him and whatever stood behind
+    # him, so their colour must come from *inside* him — otherwise every edge
+    # carries a pale rim of the wall or the type. Bleed his colour outwards.
+    raw = img.copy()
+    solid = a > 0.90
+    _, lab = cv2.distanceTransformWithLabels((~solid).astype(np.uint8), cv2.DIST_L2, 5,
+                                             labelType=cv2.DIST_LABEL_PIXEL)
+    lab = lab.astype(np.int32)
+    lut = np.zeros((int(lab.max()) + 1, 3), np.float32)
+    lut[lab[solid]] = raw[solid]
+    img = lut[lab]
+    img[1380:, :DOOR[0]] = raw[1380:, :DOOR[0]]     # his shadow keeps its own grey
+
     ys, xs = np.where(a > 0.02)
     bx0, bx1, by0, by1 = int(xs.min()), int(xs.max() + 1), int(ys.min()), int(ys.max() + 1)
     print(f"layer bbox x {bx0}-{bx1}  y {by0}-{by1}  ({bx1-bx0}x{by1-by0})")
@@ -88,70 +128,75 @@ def build():
                         a=a[by0:by1, bx0:bx1].astype(np.float16),
                         box=np.array((bx0, by0, bx1, by1)))
 
-    bg = img.copy()
+    bg = raw.copy()
+    mimg = img          # the bleached layer, for the debug matte
+    img = raw           # the photograph itself, for everything rebuilt in the plate
     y0, y1 = DIG_Y
-    cream = cream_key(img)
+    cream = cream_key(img, grow=2)
     xs_all = np.arange(w)
 
-    # 1a. inside the band of the digits the wall is flat: one tone per row,
-    #     taken from the wall that is not hidden behind him or the printed type
-    todo = m.astype(bool).copy()
-    for y in range(y0, y1):
-        row_t = todo[y]
-        if not row_t.any():
-            continue
-        ok = (~row_t) & (~cream[y])
-        if ok.sum() < 20:
-            continue
-        bg[y, row_t] = np.median(img[y, ok], 0)
-        todo[y, row_t] = False
-
-    # 1b. everything else — the floor, the strip behind the door — is bridged
-    #     row by row from the clean pixels on either side of him
-    for y in range(by0, by1):
-        row_t = todo[y]
+    # 1a. band of the digits: a smooth wall profile per row, built from the wall
+    #     that is visible, so the rebuilt wall never steps against the photo
+    for y in range(max(by0, y0), min(by1, y1)):
+        row_t = m[y] > 0
         if not row_t.any():
             continue
         ok = (~row_t) & (~cream[y])
         xk = np.where(ok)[0]
+        if len(xk) < 8:
+            continue
+        prof = np.stack([np.interp(xs_all, xk, img[y, xk, c]) for c in range(3)], 1).astype(np.float32)
+        prof = cv2.blur(prof.reshape(1, w, 3), (41, 1)).reshape(w, 3)
+        bg[y, row_t] = prof[row_t]
+
+    # 1b. the floor: a vertical fill keeps the local tone, a horizontal one keeps
+    #     the far tone, and they cross-fade so no column ever gets a hard edge
+    vfill = bg.copy()
+    for x in range(bx0, bx1):
+        col_t = m[y1:, x] > 0
+        if not col_t.any():
+            continue
+        ys_all = np.arange(y1, h)
+        yk = ys_all[~col_t]
+        if len(yk) < 2:
+            continue
+        yi = ys_all[col_t]
+        for c in range(3):
+            vfill[yi, x, c] = np.interp(yi, yk, img[yk, x, c])
+    hfill = bg.copy()
+    for y in range(max(by0, y1), by1):
+        row_t = m[y] > 0
+        if not row_t.any():
+            continue
+        xk = np.where(~row_t)[0]
         if len(xk) < 2:
             continue
         xi = np.where(row_t)[0]
         for c in range(3):
-            bg[y, xi, c] = np.interp(xi, xk, img[y, xk, c])
+            hfill[y, xi, c] = np.interp(xi, xk, img[y, xk, c])
+    wmix = cv2.GaussianBlur((m > 0).astype(np.float32), (0, 0), 55.0)
+    wmix = np.clip(wmix * 2.4, 0.0, 1.0)[..., None]
+    lo = np.zeros_like(wmix)
+    lo[y1:] = 1.0
+    wmix = wmix * lo
+    bg = hfill * (1 - wmix) + vfill * wmix
 
-    # 1c. soften the seam where the rebuilt wall meets the untouched wall
-    ring = (cv2.dilate(m, np.ones((9, 9), np.uint8)) -
-            cv2.erode(m, np.ones((9, 9), np.uint8))).astype(np.float32)[..., None] * 0.8
-    b6 = cv2.GaussianBlur(bg, (0, 0), 4)
-    bg = bg * (1 - ring) + b6 * ring
-
-    # 2. soften what the eye must not read as a shape, the wall is flat anyway
-    soft = cv2.GaussianBlur(bg, (0, 0), 9)
-    ramp = np.clip((np.arange(h, dtype=np.float32) - (y1 + 60)) / 90.0, 0, 1)[:, None]
-    wt = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 7) * ramp
-    wt = np.clip(wt * 1.5 - 0.2, 0, 1)[..., None]
-    bg = bg * (1 - wt) + soft * wt
-
-    # 3. the printed digits come back only where he covered them, each from a
-    #    clean copy of the same glyph (the 0 is symmetric: its own mirror)
-    def stamp(spr, X):
-        hh, ww = spr.shape[:2]
-        sub = bg[y0:y1, X:X + ww]
-        type_ = (spr.mean(2) > 90).astype(np.uint8)
-        type_ = cv2.dilate(type_, np.ones((3, 3), np.uint8)) > 0
-        sel = (m[y0:y1, X:X + ww] > 0) & type_
-        sub[sel] = spr[sel]
-        bg[y0:y1, X:X + ww] = sub
-
+    # 3. the printed digits: the third 2 is the first 2 (same glyph, same rows),
+    #    the 0's right stroke is its own left stroke mirrored about its centre,
+    #    and what he hid inside the 0's counter is wall
     two = img[y0:y1, 18:181]
-    zero = img[y0:y1, 211:371][:, ::-1]
-    stamp(two, 18)
-    stamp(zero, 211)
-    stamp(two, 407)
+    bg[y0:y1, 407:570] = two[:, :163]
+    stroke = img[y0:y1, 211:251][:, ::-1]
+    st = stroke.mean(2) > 90
+    dst = bg[y0:y1, 331:371]
+    dst[st] = stroke[st]
+    sub = m[y0:y1, 251:331] > 0
+    if (~sub).any():
+        bg[y0:y1, 251:331][sub] = np.median(img[y0:y1, 251:331][~sub], 0)
 
     # 4. their خيال on the floor, drawn the way the film draws it
     af = a[..., None]
+    zero = img[y0:y1, 211:371]
     for spr, x in ((two, 18), (zero, 211), (two, 407)):
         hh, ww = spr.shape[:2]
         ra = digit_alpha(spr[::-1])
@@ -167,7 +212,7 @@ def build():
 
     cv2.imwrite(os.path.join(ASSETS, "bg.png"), np.clip(bg, 0, 255).astype(np.uint8)[..., ::-1])
     cv2.imwrite("/tmp/layers_matte.png",
-                np.clip(img * 0.30 + a[..., None] * 150.0, 0, 255).astype(np.uint8)[..., ::-1])
+                np.clip(mimg * 0.30 + a[..., None] * 150.0, 0, 255).astype(np.uint8)[..., ::-1])
     cv2.imwrite("/tmp/layers_bg.png", np.clip(bg, 0, 255).astype(np.uint8)[..., ::-1])
     print("wrote man.npz, bg.png")
 
