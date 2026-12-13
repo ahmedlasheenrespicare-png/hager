@@ -3,8 +3,14 @@ import numpy as np
 import wave
 
 SR = 44100
-BPM = 84.0
+BPM = 94.5
+BEAT0 = 0.58
 BEAT = 60.0 / BPM
+BAR = 4 * BEAT
+# breakdown / drop land on bar lines so the picture cut matches the music
+CUT = BEAT0 + 16 * BEAT          # 10.739 -> photo change
+TRANS_A = BEAT0 + 13 * BEAT      # 8.835  -> drums out
+TRANS_B = CUT                    # drop back in on the cut
 DUR = 22.6
 N = int(SR * DUR)
 rng = np.random.default_rng(7)
@@ -204,8 +210,6 @@ F2, A2f, C3f, E3f = 87.31, 110.0, 130.81, 164.81
 C3c, E3c, G3c, B3c = 130.81, 164.81, 196.0, 246.94
 G2, B2, D3, F3s = 98.0, 123.47, 146.83, 174.61
 
-TRANS_A, TRANS_B = 8.57, 11.428
-
 chords = [
     ([A2 * 2, C3, E3, G3, B3], A2, [A2, C3, E3]),
     ([F2 * 2, A2f, C3f, E3f], F2, [F2, A2f, C3f]),
@@ -213,10 +217,11 @@ chords = [
     ([G2 * 2, B2, D3, F3s], G2, [G2, B2, D3]),
 ]
 
-bar = 4 * BEAT
+BAR = 4 * BEAT
+bar = BAR
 n_bars = int(np.ceil(DUR / bar)) + 1
 for b in range(n_bars):
-    t0 = b * bar
+    t0 = BEAT0 + b * BAR
     ch, root, arp = chords[b % 4]
     if t0 < DUR:
         place(mix, pad(ch, bar * 1.05), t0, 2.2)
@@ -225,34 +230,34 @@ for b in range(n_bars):
         tt = t0 + k * BEAT / 2
         if tt >= DUR:
             break
-        if 8.60 <= tt < TRANS_B:      # strip back for the breakdown
+        if TRANS_A <= tt < TRANS_B:      # strip back for the breakdown
             continue
         note = arp[k % len(arp)] * (2 if k >= 4 else 1)
         place(mix, pluck(note, 0.8, 0.55), tt, 2.6 if k % 2 == 0 else 1.9)
 
 # drums (enter after 1 bar, drop out at transition, return)
-t = 0.0
+t = BEAT0
 bar_i = 0
 while t < DUR - 0.3:
     bi = int(t / bar) % 4
     beat_in_bar = (t % bar) / BEAT
-    intro = t < bar * 1.0
+    intro = t < BEAT0 + BAR
     def trans_at(tt):
         return TRANS_A <= tt < TRANS_B
-    # kick pattern: 1, 2.75, 3.5
-    for off in (0.0, 2.5, 3.5):
+    # four-on-the-floor: one kick per beat so the picture punch lands on it
+    for off in (0.0, 1.0, 2.0, 3.0):
         tt = t + off * BEAT
         if tt < DUR and not trans_at(tt):
             g = 0.55 if intro else 1.0
             place(mix, kick(), tt, 0.30 * g)
-    # 808 follows kick root
-    for off, mult in ((0.0, 1.0), (2.5, 1.5), (3.5, 1.0)):
+    # 808 follows the kick, root on 1 and 3, fifth on 2 and 4
+    for off, mult in ((0.0, 1.0), (1.0, 1.5), (2.0, 1.0), (3.0, 1.5)):
         tt = t + off * BEAT
         if tt < DUR and not intro and not trans_at(tt):
-            freq = root * (1.0 if off == 0.0 else (1.5 if off == 2.5 else 2.0))
+            freq = root * mult
             if freq < 90:
                 freq *= 2
-            place(mix, sub808(freq, 0.95), tt, 0.24)
+            place(mix, sub808(freq, 0.9), tt, 0.22)
     # clap on 2 and 4
     for off in (1.0, 3.0):
         tt = t + off * BEAT
@@ -271,17 +276,18 @@ while t < DUR - 0.3:
             place(mix, hat(open_=True), tt + swing, 0.55)
         else:
             place(mix, hat(), tt + swing, g * 0.55)
-    t += bar
+    t += BAR
 
 # snare fill before transition
-for k, tt in enumerate([8.0 + i * BEAT / 4 for i in range(4)]):
-    place(mix, snare(), tt, 0.4 + k * 0.12)
+for k in range(4):
+    tt = CUT - 2 * BEAT + k * BEAT / 2
+    place(mix, snare(), tt, 0.38 + k * 0.11)
 
 # transition fx, crest land right on the visual cut at 9.10
-place(mix, riser(2.0), 7.10, 0.95)
-place(mix, whoosh(1.05), 8.60, 1.0)
-place(mix, whoosh(0.75), 10.75, 0.55)
-place(mix, boom(1.9), 9.10, 1.45)
+place(mix, riser(2.0), TRANS_A - 2.0, 0.95)
+place(mix, whoosh(1.05), TRANS_A - 0.05, 1.0)
+place(mix, whoosh(0.75), CUT - 0.35, 0.55)
+place(mix, boom(1.9), CUT, 1.55)
 # texture
 mix += vinyl(DUR) * 0.5
 

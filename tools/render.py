@@ -21,17 +21,31 @@ PHOTO2 = "assets/ref/character-tuxedo-profile-v3.png"                    # profi
 FONT_BOLD = "assets/fonts/cairo-arabic-800-normal.ttf"
 FONT_MED = "assets/fonts/cairo-arabic-700-normal.ttf"
 
+# --------------------------------------------------------------------- grid
+# 94.5 BPM (tempo of the reference edit), first downbeat at BEAT0.
+BPM = 94.5
+BEAT0 = 0.62
+BEAT = 60.0 / BPM
+FLASH_T = round(BEAT0 + 16 * BEAT, 3)      # photo change, on a bar line
+XF = 0.55                                   # crossfade length
+
 # caption timeline: (start, end, text)
 CAPTIONS = [
-    # aligned to the 84 BPM grid used by the audio bed
-    (0.52, 3.08, "ولآ حَاجة تِشغِلني أنا رايق"),
-    (3.08, 5.66, "على مين هتزعل وإنتَ ضايق"),
-    (5.66, 8.52, "كِلّها فِتات مواجع غايبة"),
-    (9.36, 11.44, "مِش واخدة على قلبي بصبرني"),
-    (11.44, 14.02, "ولآ حَاجة تِشغِلني أنا رايق"),
-    (14.02, 16.60, "على مين هتزعل وإنتِ ضايق"),
-    (16.60, 19.18, "على حالي كِلّه بيحسدني"),
-    (19.18, 21.55, "ولآ حَاجة تِشغِلني أنا رايق"),
+    "ولآ حَاجة تِشغِلني أنا رايق",
+    "على مين هتزعل وإنتَ ضايق",
+    "كِلّها فِتات مواجع غايبة",
+    "مِش واخدة على قلبي بصبرني",
+    "ولآ حَاجة تِشغِلني أنا رايق",
+    "على مين هتزعل وإنتِ ضايق",
+    "على حالي كِلّه بيحسدني",
+    "ولآ حَاجة تِشغِلني أنا رايق",
+]
+# every caption changes on a bar line (4 beats), same grid as the camera punch
+CAP_BEATS = 4
+CAPTIONS = [
+    (round(BEAT0 + k * CAP_BEATS * BEAT, 3),
+     round(BEAT0 + (k + 1) * CAP_BEATS * BEAT - 0.02, 3), txt)
+    for k, txt in enumerate(CAPTIONS)
 ]
 
 CAP_Y = 0.648      # caption centre, fraction of height
@@ -39,8 +53,6 @@ CAP_MAXW = 0.76    # max caption width, fraction of width
 LINE_GAP = 1.42
 CAP_PX = 128
 
-FLASH_T = 9.10     # transition time
-XF = 0.55          # crossfade length
 
 
 # --------------------------------------------------------------------- utils
@@ -58,6 +70,61 @@ def clamp01(x):
 
 def lerp(a, b, t):
     return a + (b - a) * t
+
+
+# -------------------------------------------------------------------- punch
+PUNCH_AMP = 0.030          # zoom punch magnitude (fraction of frame)
+PUNCH_ROT_AMP = 0.60       # degrees of counter-roll on a hit
+PUNCH_BLUR = 0.55          # blur whip strength
+FLASH_AMP = 0.075          # light flash on the accent beats
+
+
+def beat_index(t):
+    return int(round((t - BEAT0) / BEAT))
+
+
+def pulse_state(t):
+    """Camera impulse for the hit nearest t -> (zoom, dx, dy, roll, blur, flash)."""
+    if t < BEAT0 - 0.06:
+        return 1.0, 0.0, 0.0, 0.0, 0.0, 0.0
+    ph = ((t - BEAT0) % BEAT)
+    accent = (beat_index(t) % 4 == 0)
+    amp = PUNCH_AMP * (1.30 if accent else 1.0)
+    env = math.exp(-ph / (0.135 if accent else 0.105))
+    env *= 1.0 + 0.40 * math.exp(-ph / 0.020)       # snap, not a swell
+    zoom = 1.0 + amp * env
+    tremble = env * math.exp(-ph / 0.045)
+    dx = 0.012 * tremble * math.sin(ph * 2 * math.pi * 11.0)
+    dy = 0.010 * tremble * math.sin(ph * 2 * math.pi * 13.0 + 1.7)
+    roll = PUNCH_ROT_AMP * tremble * math.sin(ph * 2 * math.pi * 7.0 + 0.6)
+    blur = PUNCH_BLUR * env
+    flash = (FLASH_AMP if accent else FLASH_AMP * 0.30) * env
+    return zoom, dx, dy, roll, blur, flash
+
+
+PUNCH_Z, PUNCH_PAN, PUNCH_ROT = 1.0, (0.0, 0.0), 0.0
+
+
+def zoom_blur(im, amount):
+    """Radial (zoom) blur by averaging scaled copies -- the 'whip' on a hit."""
+    if amount <= 0.05:
+        return im
+    steps = 5
+    acc = np.zeros((H, W, 3), np.float32)
+    wsum = 0.0
+    for k in range(steps):
+        f = 1.0 + amount * 0.105 * k / steps
+        cw, ch = W / f, H / f
+        x0, y0 = (W - cw) / 2, (H - ch) / 2
+        sm = im.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+        w = 1.0 - k / (steps + 1.0)
+        acc += np.asarray(sm, np.float32) * w
+        wsum += w
+    acc /= wsum
+    base = np.asarray(im, np.float32)
+    k = min(0.72, amount * 0.78)
+    out = base * (1 - k) + acc * k
+    return Image.fromarray(np.clip(out, 0, 255).astype(np.uint8))
 
 
 # ------------------------------------------------------------------ sources
@@ -96,23 +163,33 @@ def load_source(path):
 
 
 def camera_frame(src, t_sec, zoom0, zoom1, ease="out", drift=(0.0, 0.0),
-                 shake=0.0):
-    """Crop a moving window out of the working canvas -> 1080x1920 frame."""
+                 roll=0.0, pan=(0.0, 0.0)):
+    """Crop a moving window out of the working canvas -> 1080x1920 frame.
+
+    `zoom` is multiplied by the beat punch, `pan` is an extra offset in
+    fractions of the available slack, `roll` tilts the frame (degrees).
+    """
     p = clamp01(t_sec / max(DUR, 1e-6))
     e = ease_out(p) if ease == "out" else ease_in_out(p)
-    z = lerp(zoom0, zoom1, e)
+    z = lerp(zoom0, zoom1, e) * PUNCH_Z if PUNCH_Z else lerp(zoom0, zoom1, e)
     sw, sh = src.size
     cw, ch = sw / z, sh / z
-    # centre, plus optional drift (fraction of slack)
     slack_x, slack_y = sw - cw, sh - ch
-    cx = 0.5 + drift[0] * e
-    cy = 0.5 + drift[1] * e
-    if shake:
-        cx += shake * math.sin(t_sec * 1.7) * 0.004
-        cy += shake * math.sin(t_sec * 2.3 + 1.1) * 0.004
-    x0 = np.clip(slack_x * cx, 0, slack_x)
-    y0 = np.clip(slack_y * cy, 0, slack_y)
-    return src.resize((W, H), Image.LANCZOS, box=(x0, y0, x0 + cw, y0 + ch))
+    cx = clamp01(0.5 + drift[0] * e + PUNCH_PAN[0] + pan[0])
+    cy = clamp01(0.5 + drift[1] * e + PUNCH_PAN[1] + pan[1])
+    x0 = float(np.clip(slack_x * cx, 0, slack_x))
+    y0 = float(np.clip(slack_y * cy, 0, slack_y))
+    im = src.resize((W, H), Image.BILINEAR, box=(x0, y0, x0 + cw, y0 + ch))
+    deg = roll + PUNCH_ROT
+    if abs(deg) > 0.01:
+        # over-size before rotating so no empty corners appear
+        k = 1.0 + abs(math.radians(deg)) * 1.35
+        big = im.resize((int(W * k), int(H * k)), Image.BILINEAR)
+        big = big.rotate(deg, resample=Image.BILINEAR)
+        ox = (big.width - W) // 2
+        oy = (big.height - H) // 2
+        im = big.crop((ox, oy, ox + W, oy + H))
+    return im
 
 
 # -------------------------------------------------------------------- grade
@@ -295,44 +372,49 @@ def draw_labels(im, t):
 
 # --------------------------------------------------------------------- main
 def render_frame(i, src1, src2):
+    global PUNCH_Z, PUNCH_PAN, PUNCH_ROT
     t = i / FPS
-    # ---- photo A : slow push-in
+    pz, pdx, pdy, prot, pblur, pflash = pulse_state(t)
+
+    # ---- photo A : slow push-in ; photo B : slow pull-out
+    PUNCH_Z, PUNCH_PAN, PUNCH_ROT = pz, (pdx, pdy), prot
     frameA = camera_frame(src1, t, 1.0, 1.075, "out", drift=(0.0, -0.012))
-    # ---- photo B : slow pull-out
     frameB = camera_frame(src2, max(t - FLASH_T, 0) / (DUR - FLASH_T),
                           1.085, 1.0, "in", drift=(0.0, 0.01))
+    PUNCH_Z, PUNCH_PAN, PUNCH_ROT = 1.0, (0.0, 0.0), 0.0
+
     im = frameA
-    # crossfade
     if FLASH_T - XF / 2 <= t <= FLASH_T + XF / 2:
         p = clamp01((t - (FLASH_T - XF / 2)) / XF)
-        pe = ease_in_out(p)
-        im = Image.blend(frameA, frameB, pe)
-        # light flash at the cut
-        f = math.sin(math.pi * p) ** 3
-        if f > 0.002:
-            w = Image.new("RGB", (W, H), (255, 252, 246))
-            im = Image.blend(im, w, f * 0.42)
+        im = Image.blend(frameA, frameB, ease_in_out(p))
     elif t > FLASH_T + XF / 2:
         im = frameB
 
+    # whip / zoom blur on the hit
+    if pblur > 0.05:
+        im = zoom_blur(im, pblur)
+
     im = grade(im)
-    # vignette
-    a = np.array(im).astype(np.float32) * VIG
-    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    arr = np.asarray(im, np.float32) * VIG
+    im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
     im = add_grain(im, i)
+
+    # beat flash (light bloom) -- sits under the captions
+    if pflash > 0.004:
+        fl = Image.new("RGB", (W, H), (255, 250, 242))
+        im = Image.blend(im, fl, min(0.13, pflash))
 
     im = im.convert("RGBA")
     paste_caption(im, t)
     im = draw_labels(im, t)
 
-    # fades
     fade_in = clamp01(t / 0.55)
     fade_out = clamp01((DUR - 1.55 - t) / 1.25)
     k = min(ease_out(fade_in), ease_out(fade_out))
     if k < 0.999:
-        arr = np.array(im).astype(np.float32)
-        arr[:, :, :3] *= k
-        im = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8))
+        a = np.asarray(im, np.float32)
+        a[:, :, :3] *= k
+        im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
     return im.convert("RGB")
 
 
