@@ -36,10 +36,10 @@ FADE_OUT = (27.60, 29.20)
 # the track's onsets (0 → 27.9 s); film time == music time on this cut
 TOP_AT = [3.32, 3.70, 4.90, 5.30, 6.94]
 RULE_AT = 8.45
-FLIP_AT = 14.75
-FLIP_LEN = 1.05        # the 7 drops in from above, slowly
+FLIP_AT = 0.90          # the 6→7 descent lives inside the first 7 s
+FLIP_LEN = 5.70        # ... and it is spread over the whole opening
 FLIP_LAND = FLIP_AT + FLIP_LEN
-BOT_AT = [20.30, 21.90, 22.30]
+BOT_AT = [16.38, 17.75, 19.53]
 
 # platform-safe margins: clear of the top tabs and the bottom caption bar
 TOP_Y, RULE_Y, BOT_Y = 200, 1572, 1600
@@ -65,6 +65,9 @@ def _six(font_path, w, h):
 
 def build():
     poster = np.asarray(Image.open(L.SRC).convert("RGB")).astype(np.float32)
+    # start from the 15 s plate: its two type lines are already lifted out, so
+    # the screen-space words are never doubled by the poster's own lettering
+    base = cv2.cvtColor(cv2.imread(os.path.join(ASSETS, "plate.png")), cv2.COLOR_BGR2RGB).astype(np.float32)
     soft, _ = L._letters_alpha(poster)
     x, y, w, h = SLOT
 
@@ -72,11 +75,11 @@ def build():
     six = _six(RC_DIGIT, w, h)
 
     # erase the 7: every row of the slot is filled from the wall on either side
-    plate = poster.copy()
+    plate = base.copy()
     x0, x1 = x - 7, x + w + 7
     for yy in range(y - 5, y + h + 5):
         k = np.linspace(0, 1, x1 - x0 + 1).reshape(-1, 1)
-        plate[yy, x0:x1 + 1] = poster[yy, x0][None, :] * (1 - k) + poster[yy, x1][None, :] * k
+        plate[yy, x0:x1 + 1] = base[yy, x0][None, :] * (1 - k) + base[yy, x1][None, :] * k
 
     cv2.imwrite(os.path.join(ASSETS, "plate30.png"),
                 np.clip(plate, 0, 255).astype(np.uint8)[..., ::-1])
@@ -87,31 +90,24 @@ def build():
 # ---------------------------------------------------------------- camera
 def cam(t):
     """(zoom, centre_y fraction of the scaled plate)"""
-    if t < 1.20:
+    if t < 0.90:
         z, cy = 1.30, 0.300
-    elif t < 3.60:
-        k = L._ease((t - 1.20) / 2.40)
-        z, cy = 1.30 + (1.12 - 1.30) * k, 0.300 + (0.420 - 0.300) * k
-    elif t < 6.00:
-        k = L._ease((t - 3.60) / 2.40)
-        z, cy = 1.12 + (1.04 - 1.12) * k, 0.420 + (0.470 - 0.420) * k
-    elif t < 10.30:
-        k = L._ease((t - 6.00) / 4.30)
-        z, cy = 1.04 - 0.04 * k, 0.470 + (0.480 - 0.470) * k
-    elif t < 13.20:
-        z, cy = 1.00, 0.480
-    elif t < 14.60:                       # lean into the year: this is the beat
-        k = L._ease((t - 13.20) / 1.40)
-        z, cy = 1.00 + 0.055 * k, 0.480 - 0.018 * k
-    elif t < 15.60:
-        z, cy = 1.055, 0.462
-    elif t < 19.50:
-        k = L._ease((t - 15.60) / 3.90)
-        z, cy = 1.055 - 0.050 * k, 0.462 + 0.018 * k
-    elif t < 22.30:
-        z, cy = 1.005, 0.480
+    elif t < 6.60:                       # the pull-back runs with the descent
+        k = L._ease((t - 0.90) / 5.70)
+        z, cy = 1.30 + (1.04 - 1.30) * k, 0.300 + (0.470 - 0.300) * k
+    elif t < 10.00:
+        k = L._ease((t - 6.60) / 3.40)
+        z, cy = 1.04 - 0.035 * k, 0.470 + 0.010 * k
+    elif t < 13.20:                      # lean on the settled year
+        k = L._ease((t - 10.00) / 3.20)
+        z, cy = 1.005 + 0.050 * k, 0.480 - 0.015 * k
+    elif t < 16.38:
+        z, cy = 1.055, 0.465
+    elif t < 19.53:
+        k = L._ease((t - 16.38) / 3.15)
+        z, cy = 1.055 - 0.050 * k, 0.465 + 0.015 * k
     elif t < 28.60:                      # the closing push, onto him
-        k = L._ease((t - 22.30) / 6.30)
+        k = L._ease((t - 19.53) / 9.07)
         z, cy = 1.005 + 0.095 * k, 0.480 - 0.040 * k
     else:
         z, cy = 1.100, 0.440
