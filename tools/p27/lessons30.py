@@ -36,7 +36,9 @@ FADE_OUT = (27.10, 29.10)
 TOP_AT = [3.32, 3.70, 4.90, 5.30, 8.45]
 RULE_AT = 10.82
 FLIP_AT = 14.75
-FLIP_LEN = 0.42
+FLIP_LEN = 0.80        # the reference takes ~0.8 s: a rise, not a snap
+SEVEN_SMALL = 0.42      # the 7 waits under the line at 42 % — the reference's "correction"
+SEVEN_GAP = 46          # px between the line's baseline and the small 7
 BOT_AT = [20.30, 21.90, 22.30]
 
 SLOT = (592, 263, 157, 521)          # x, y, w, h of the last digit in the plate
@@ -112,35 +114,46 @@ def cam(t):
 
 
 # ---------------------------------------------------------------- the year
-def _stamp(dst, alpha, x, y, dy, clip_y0, clip_y1):
-    """blend a sprite into the plate, offset vertically, clipped to the slot"""
-    h, w = alpha.shape
-    for yy in range(max(clip_y0, y + dy), min(clip_y1, y + dy + h)):
-        sy = yy - y - dy
-        a = alpha[sy][:, None]
-        dst[yy, x:x + w] = dst[yy, x:x + w] * (1 - a) + CREAM[None, :] * a
+def _place(dst, spr, cx, bottom, scale, alpha):
+    """draw a digit by its centre-x and baseline, scaled, with an opacity"""
+    if scale <= 0.02 or alpha <= 0.01:
+        return
+    h, w = spr.shape
+    nw, nh = max(1, int(round(w * scale))), max(1, int(round(h * scale)))
+    sm = cv2.resize(spr, (nw, nh), interpolation=cv2.INTER_AREA if scale < 1 else cv2.INTER_CUBIC)
+    x, y = int(round(cx - nw / 2)), int(round(bottom - nh))
+    x0, y0 = max(0, x), max(0, y)
+    x1, y1 = min(dst.shape[1], x + nw), min(dst.shape[0], y + nh)
+    if x1 <= x0 or y1 <= y0:
+        return
+    a = sm[y0 - y:y1 - y, x0 - x:x1 - x][..., None] * alpha
+    dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - a) + CREAM[None, None, :] * a
 
 
 def year(plate, t, st):
-    """the slot holds 6 until FLIP_AT, then the 6 rolls out and the 7 rolls in"""
+    """what the reference does: a small 7 waits under the year's last digit,
+    then it rises and grows into the line while the 6 is pushed up out of it,
+    shrinking as it goes"""
     x, y, w, h = SLOT
+    cx, base = x + w / 2, y + h
     six, seven = st["six"], st["seven"]
     out = plate.copy()
+
+    small_h = SEVEN_SMALL * h
+    rest_bottom = base + SEVEN_GAP + small_h          # the 7 parked under the line
     if t < FLIP_AT:
-        _stamp(out, six, x, y, 0, y, y + h)
+        _place(out, six, cx, base, 1.0, 1.0)
+        _place(out, seven, cx, rest_bottom, SEVEN_SMALL, 1.0)
         return out
 
     p = min(1.0, (t - FLIP_AT) / FLIP_LEN)
-    e = p * p * (3 - 2 * p)
-    # a touch of motion blur while the digits are travelling
-    vel = 4 * p * (1 - p) * (3 / FLIP_LEN) * h * (1.0 / FPS / 3.0)
-    steps = 3 if 0.0 < p < 1.0 else 1
-    for i in range(steps):
-        off = (i - (steps - 1) / 2) * vel * 0.5
-        _stamp(out, six, x, y, int(round(-e * h + off)), y, y + h)
-    for i in range(steps):
-        off = (i - (steps - 1) / 2) * vel * 0.5
-        _stamp(out, seven, x, y, int(round((1 - e) * h + off)), y, y + h)
+    e = p * p * p * (p * (p * 6 - 15) + 10)           # smootherstep: slow in, slow out
+    # the incoming 7 rises out of the floor and grows into the slot
+    _place(out, seven, cx, rest_bottom + (base - rest_bottom) * e,
+           SEVEN_SMALL + (1.0 - SEVEN_SMALL) * e, 1.0)
+    # the outgoing 6 is pushed up and away, shrinking, until it is gone
+    a6 = 1.0 if e < 0.45 else 1.0 - min(1.0, (e - 0.45) / 0.55) ** 1.2
+    _place(out, six, cx, base - 0.80 * h * e, 1.0 - 0.45 * e, a6)
     return out
 
 
