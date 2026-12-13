@@ -11,6 +11,7 @@ fill is clean) and redrawn — with a matching 6 — in the plate's own space, s
 it moves with the photograph under every camera move.
 """
 import argparse
+import math
 import os
 import sys
 
@@ -30,16 +31,25 @@ DUR = 30.0
 
 MUSIC_IN = 0.0                      # the whole track, from its first sample
 FADE_IN = 0.55
-FADE_OUT = (27.10, 29.10)
+FADE_OUT = (27.60, 29.20)
 
 # the track's onsets (0 → 27.9 s); film time == music time on this cut
-TOP_AT = [3.32, 3.70, 4.90, 5.30, 8.45]
-RULE_AT = 10.82
+TOP_AT = [3.32, 3.70, 4.90, 5.30, 6.94]
+RULE_AT = 8.45
 FLIP_AT = 14.75
 FLIP_LEN = 0.80        # the reference takes ~0.8 s: a rise, not a snap
+FLIP_LAND = FLIP_AT + FLIP_LEN
 SEVEN_SMALL = 0.62      # the 7 waits under the line, nearly touching it
 SEVEN_GAP = 22          # px between the line's baseline and the waiting 7
 BOT_AT = [20.30, 21.90, 22.30]
+
+# the waiting 7 breathes on these onsets, louder as the flip gets closer
+BREATHS = [(10.05, 0.030), (10.82, 0.040), (11.63, 0.050), (13.20, 0.060), (14.38, 0.070)]
+
+# platform-safe margins: clear of the top tabs and the bottom caption bar
+TOP_Y, RULE_Y, BOT_Y = 200, 1572, 1600
+
+NO26 = False
 
 SLOT = (592, 263, 157, 521)          # x, y, w, h of the last digit in the plate
 RC_DIGIT = os.path.join(ROOT, "scene", "assets", "fonts", "RobotoCondensed-Regular.ttf")   # OFL
@@ -103,13 +113,17 @@ def cam(t):
     elif t < 19.50:
         k = L._ease((t - 15.60) / 3.90)
         z, cy = 1.055 - 0.050 * k, 0.462 + 0.018 * k
-    elif t < 20.30:
+    elif t < 22.30:
         z, cy = 1.005, 0.480
-    elif t < 27.00:
-        k = L._ease((t - 20.30) / 6.70)
-        z, cy = 1.005 - 0.005 * k, 0.480
+    elif t < 28.60:                      # the closing push, onto him
+        k = L._ease((t - 22.30) / 6.30)
+        z, cy = 1.005 + 0.095 * k, 0.480 - 0.040 * k
     else:
-        z, cy = 1.000, 0.480
+        z, cy = 1.100, 0.440
+    if t >= FLIP_LAND:                   # the digit locks: a lens punch and a jolt
+        d = t - FLIP_LAND
+        z += 0.014 * math.exp(-d / 0.11)
+        cy -= 0.0009 * math.exp(-d / 0.05)
     return z, cy
 
 
@@ -130,6 +144,16 @@ def _place(dst, spr, cx, bottom, scale, alpha):
     dst[y0:y1, x0:x1] = dst[y0:y1, x0:x1] * (1 - a) + CREAM[None, None, :] * a
 
 
+def _breath(t):
+    """a soft swell of the waiting 7 on the onsets before the flip"""
+    a = 0.0
+    for t0, amp in BREATHS:
+        u = (t - t0) / 0.55
+        if 0.0 <= u <= 1.0:
+            a += amp * math.sin(math.pi * u)
+    return a
+
+
 def year(plate, t, st):
     """what the reference does: a small 7 waits under the year's last digit,
     then it rises and grows into the line while the 6 is pushed up out of it,
@@ -139,27 +163,42 @@ def year(plate, t, st):
     six, seven = st["six"], st["seven"]
     out = plate.copy()
 
-    small_h = SEVEN_SMALL * h
+    if st.get("no26"):                               # always the poster's own year
+        _place(out, seven, cx, base, 1.0, 1.0)
+        return out
+
+    small = SEVEN_SMALL + _breath(t)
+    small_h = small * h
     rest_bottom = base + SEVEN_GAP + small_h          # the 7 parked under the line
     if t < FLIP_AT:
         _place(out, six, cx, base, 1.0, 1.0)
-        _place(out, seven, cx, rest_bottom, SEVEN_SMALL, 1.0)
+        _place(out, seven, cx, rest_bottom, small, 1.0)
         return out
 
     p = min(1.0, (t - FLIP_AT) / FLIP_LEN)
     e = p * p * p * (p * (p * 6 - 15) + 10)           # smootherstep: slow in, slow out
     # the incoming 7 rises out of the floor and grows into the slot
     _place(out, seven, cx, rest_bottom + (base - rest_bottom) * e,
-           SEVEN_SMALL + (1.0 - SEVEN_SMALL) * e, 1.0)
+           small + (1.0 - small) * e, 1.0)
     # the outgoing 6 is pushed up and away, shrinking, until it is gone
     # the 6 is pushed up and aside, shrinks, and hangs there as a ghost
     tt = t - FLIP_AT
-    a6 = 1.0 if tt < 0.40 else max(0.0, 1.0 - (tt - 0.40) / 0.85) ** 1.1
+    a6 = 1.0 if tt < 0.22 else max(0.0, 1.0 - (tt - 0.22) / 0.52) ** 1.1
     _place(out, six, cx - 0.35 * w * e, base - 0.62 * h * e, 1.0 - 0.45 * e, a6)
     return out
 
 
 # ---------------------------------------------------------------- frame
+def _rule(dst, alpha, p, y):
+    if alpha.size == 0 or p <= 0:
+        return
+    nw = max(1, int(round(alpha.shape[1] * L.SC_RULE)))
+    sub = cv2.resize(alpha, (nw, max(1, int(round(alpha.shape[0] * L.SC_RULE)))),
+                     interpolation=cv2.INTER_AREA).copy()
+    sub[:, int(round(sub.shape[1] * p)):] = 0.0
+    L._blit(dst, sub, int(round(W / 2 - nw / 2)), int(round(y)))
+
+
 def frame_at(t, st):
     z, cy = cam(t)
     pl = year(st["plate"], t, st) if t > -1 else st["plate"]
@@ -171,10 +210,10 @@ def frame_at(t, st):
     y0 = max(0, min(bh - H, int(round(bh * cy - H / 2))))
     out = big[y0:y0 + H, x0:x0 + W].copy()
 
-    L.draw_words(out, st["top"], st["top_words"], TOP_AT, t, x_centre=W / 2, y=112, size=L.SC_TOP)
+    L.draw_words(out, st["top"], st["top_words"], TOP_AT, t, x_centre=W / 2, y=TOP_Y, size=L.SC_TOP)
     if t >= RULE_AT:
-        L.draw_rule(out, st["rule"], L._ease((t - RULE_AT) / 0.50))
-    L.draw_words(out, st["bot"], st["bot_words"], BOT_AT, t, x_centre=W / 2, y=1740, size=L.SC_BOT)
+        _rule(out, st["rule"], L._ease((t - RULE_AT) / 0.50), RULE_Y)
+    L.draw_words(out, st["bot"], st["bot_words"], BOT_AT, t, x_centre=W / 2, y=BOT_Y, size=L.SC_BOT)
 
     fade = L._ease(t / FADE_IN) * (1 - L._ease((t - FADE_OUT[0]) / (FADE_OUT[1] - FADE_OUT[0])))
     return out * fade
@@ -185,7 +224,7 @@ def load():
     d = np.load(os.path.join(ASSETS, "type.npz"))
     y = np.load(os.path.join(ASSETS, "year.npz"))
     plate = cv2.cvtColor(cv2.imread(os.path.join(ASSETS, "plate30.png")), cv2.COLOR_BGR2RGB)
-    return dict(plate=plate.astype(np.float32), top=d["top"], bot=d["bot"], rule=d["rule"],
+    return dict(no26=NO26, plate=plate.astype(np.float32), top=d["top"], bot=d["bot"], rule=d["rule"],
                 top_words=L.split_words(d["top"], len(L.TOP_WORDS)),
                 bot_words=L.split_words(d["bot"], len(L.BOT_WORDS)),
                 six=y["six"], seven=y["seven"])
@@ -202,19 +241,20 @@ def stills(times, outdir):
         print("·", p)
 
 
-def video(out, crf=16):
+def video(out, crf=16, t_from=0.0, dur=None):
     import subprocess
     import time
+    dur = DUR if dur is None else dur
     st = load()
     ff = os.environ.get("FFMPEG", "ffmpeg")
     cmd = [ff, "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS),
            "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", str(crf),
            "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]
     p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    n = int(round(DUR * FPS))
+    n = int(round(dur * FPS))
     t0 = time.time()
     for i in range(n):
-        f = np.clip(frame_at(i / FPS, st), 0, 255).astype(np.uint8)
+        f = np.clip(frame_at(t_from + i / FPS, st), 0, 255).astype(np.uint8)
         p.stdin.write(f.tobytes())
         if i % 150 == 0 or i == n - 1:
             print(f"{i}/{n}  {time.time()-t0:5.0f}s", flush=True)
@@ -229,10 +269,20 @@ if __name__ == "__main__":
     ap.add_argument("--still", default="")
     ap.add_argument("--out", default="/tmp/p30s")
     ap.add_argument("--video", default="")
+    ap.add_argument("--from", dest="t_from", type=float, default=0.0)
+    ap.add_argument("--dur", type=float, default=DUR)
+    ap.add_argument("--no26", action="store_true")
+    ap.add_argument("--fade", default="")
     a = ap.parse_args()
+    NO26 = a.no26
+    globals()["NO26"] = a.no26
+    if a.fade:
+        st_, en_ = (float(v) for v in a.fade.split(","))
+        FADE_OUT = (st_, en_)
+        globals()["FADE_OUT"] = (st_, en_)
     if a.build:
         build()
     if a.still:
         stills([float(v) for v in a.still.split(",")], a.out)
     if a.video:
-        video(a.video)
+        video(a.video, t_from=a.t_from, dur=a.dur)
