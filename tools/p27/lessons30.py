@@ -36,8 +36,8 @@ FADE_OUT = (27.60, 29.20)
 # the track's onsets (0 → 27.9 s); film time == music time on this cut
 TOP_AT = [3.32, 3.70, 4.90, 5.30, 6.94]
 RULE_AT = 8.45
-FLIP_AT = 0.90          # the 6→7 descent lives inside the first 7 s
-FLIP_LEN = 5.70        # ... and it is spread over the whole opening
+FLIP_AT = 3.00          # the descent starts once the man and the door have settled
+FLIP_LEN = 5.70        # ... and it is spread over the same five and a half seconds
 FLIP_LAND = FLIP_AT + FLIP_LEN
 BOT_AT = [16.38, 17.75, 19.53]
 
@@ -51,6 +51,10 @@ REF_SQUASH, REF_A0, REF_TAU, REF_LEN = 0.42, 0.22, 140.0, 200.0
 SIX_SRC = os.path.join(ASSETS, "six-source.webp")
 
 NO26 = False
+
+# the man and the door frame he leans on enter from the left edge over 3 s
+SLIDE_LEN = 3.00
+SLIDE_DX = 600.0
 
 SLOT = (592, 263, 157, 521)          # x, y, w, h of the last digit in the plate
 RC_DIGIT = os.path.join(ROOT, "scene", "assets", "fonts", "RobotoCondensed-Regular.ttf")   # OFL
@@ -100,14 +104,11 @@ def build():
 # ---------------------------------------------------------------- camera
 def cam(t):
     """(zoom, centre_y fraction of the scaled plate)"""
-    if t < 0.90:
-        z, cy = 1.30, 0.300
-    elif t < 6.60:                       # the pull-back runs with the descent
-        k = L._ease((t - 0.90) / 5.70)
-        z, cy = 1.30 + (1.04 - 1.30) * k, 0.300 + (0.470 - 0.300) * k
-    elif t < 10.00:
-        k = L._ease((t - 6.60) / 3.40)
-        z, cy = 1.04 - 0.035 * k, 0.470 + 0.010 * k
+    if t < SLIDE_LEN:                    # the camera opens up while he walks in
+        k = L._ease(t / SLIDE_LEN)
+        z, cy = 1.10 + (1.005 - 1.10) * k, 0.440 + (0.480 - 0.440) * k
+    elif t < 10.00:                      # hold the whole poster while the year turns
+        z, cy = 1.005, 0.480
     elif t < 13.20:                      # lean on the settled year
         k = L._ease((t - 10.00) / 3.20)
         z, cy = 1.005 + 0.050 * k, 0.480 - 0.015 * k
@@ -211,9 +212,30 @@ def _rule(dst, alpha, p, y):
     L._blit(dst, sub, int(round(W / 2 - nw / 2)), int(round(y)))
 
 
+def _slide_dx(t):
+    """how far left of its resting place the man+door layer still is"""
+    p = min(1.0, max(0.0, t / SLIDE_LEN))
+    return -SLIDE_DX * (1.0 - (p * p * (3.0 - 2.0 * p)))   # smoothstep: it settles
+
+
+def _layer(bg, st, dx):
+    """paste the man + door frame over the repaired background"""
+    out = bg.copy()
+    rgb, al, box = st["man"], st["ma"], st["mbox"]
+    x0, y0, x1, y1 = box
+    X, Y = int(round(x0 + dx)), int(y0)
+    sx, ex = max(0, -X), min(x1 - x0, W - X)
+    if ex <= sx:
+        return out
+    sub, a = rgb[:, sx:ex], al[:, sx:ex]
+    reg = out[Y:Y + sub.shape[0], X + sx:X + ex]
+    out[Y:Y + sub.shape[0], X + sx:X + ex] = reg * (1 - a[..., None]) + sub
+    return out
+
+
 def frame_at(t, st):
     z, cy = cam(t)
-    pl = year(st["plate"], t, st) if t > -1 else st["plate"]
+    pl = year(_layer(st["bg"], st, _slide_dx(t)), t, st)
     sc = (W / pl.shape[1]) * z
     big = cv2.resize(pl, (int(round(pl.shape[1] * sc)), int(round(pl.shape[0] * sc))),
                      interpolation=cv2.INTER_AREA if sc < 1.0 else cv2.INTER_CUBIC)
@@ -236,7 +258,12 @@ def load():
     d = np.load(os.path.join(ASSETS, "type.npz"))
     y = np.load(os.path.join(ASSETS, "year.npz"))
     plate = cv2.cvtColor(cv2.imread(os.path.join(ASSETS, "plate30.png")), cv2.COLOR_BGR2RGB)
-    return dict(no26=NO26, plate=plate.astype(np.float32), top=d["top"], bot=d["bot"], rule=d["rule"],
+    man = np.load(os.path.join(ASSETS, "man.npz"))
+    bg = cv2.cvtColor(cv2.imread(os.path.join(ASSETS, "bg.png")), cv2.COLOR_BGR2RGB).astype(np.float32)
+    return dict(no26=NO26, plate=plate.astype(np.float32), bg=bg,
+                man=man["rgb"].astype(np.float32), ma=man["a"].astype(np.float32),
+                mbox=tuple(int(v) for v in man["box"]),
+                top=d["top"], bot=d["bot"], rule=d["rule"],
                 top_words=L.split_words(d["top"], len(L.TOP_WORDS)),
                 bot_words=L.split_words(d["bot"], len(L.BOT_WORDS)),
                 six=y["six"], seven=y["seven"])
