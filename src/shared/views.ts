@@ -13,4 +13,6 @@ export const VIEWS: readonly ToolbarView[] = [
   { id: "ashraf-ar", label: "هندسي عربي", href: "#ashraf-ar" },
   { id: "mustafa", label: "مصطفى", href: "#mustafa" },
   { id: "mustafa-2", label: "مصطفى · طبي", href: "#mustafa-2" },
+  { id: "mustafa-3", label: "مصطفى · عمليات", href: "#mustafa-3" },
+  { id: "mustafa-4", label: "مصطفى · دورية", href: "#mustafa-4" },
 ];
