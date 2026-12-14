@@ -3,6 +3,7 @@ import CvToolbar, { type Accent } from "../shared/CvToolbar";
 import { VIEWS } from "../shared/views";
 import { MiniBar, StatsRow } from "./charts";
 import { ColumnSchedule, Donut, FigCaption } from "./drawings";
+import { BuildingSection, HatchBand } from "./engineering";
 import { SheetStage, useFitPage } from "./sheet";
 import {
   alsoDelivered,
@@ -101,20 +102,35 @@ function PageOne() {
     <Page sheet="01 / 03">
       <header className="ds-head">
         <div>
-          <div className="ds-head-label">Curriculum Vitae · Civil Engineering</div>
+          <div className="ds-head-label">Curriculum Vitae · Civil · Structural · Construction</div>
           <h1 className="ds-name">Ashraf Lasheen</h1>
           <div className="ds-roles">
             Technical Office Manager · Project Manager · Senior Civil Engineer
           </div>
+          <div className="ds-disc">
+            <span>Structural design</span>
+            <span>Site supervision</span>
+            <span>Technical office</span>
+            <span>Contracts &amp; cost</span>
+          </div>
         </div>
-        <div className="ds-head-right">
-          <b>Buraydah</b> · Qassim · KSA
-          <br />
-          16 years of practice
-          <br />
-          PMP · PMI
+        <div className="ds-head-fig">
+          <BuildingSection />
+          <div className="ds-head-right">
+            <b>Buraydah</b> · Qassim · KSA
+            <br />
+            16 years of practice · PMP
+            <br />
+            SCE · Egyptian Syndicate
+          </div>
         </div>
       </header>
+
+      <HatchBand />
+      <div className="ds-systems">
+        <b>Systems</b>
+        RC frames · Flat slabs · Post-tension · Steel · Precast · Ray-shielded concrete
+      </div>
 
       <div className="ds-cols">
         <main className="ds-main">
@@ -404,9 +420,9 @@ function PageThree() {
           <tr>
             <th>No.</th>
             <th>Project / location</th>
-            <th>Scope</th>
+            <th>Scope of work</th>
+            <th className="num">Levels</th>
             <th className="num">Area</th>
-            <th>Structure</th>
           </tr>
         </thead>
         <tbody>
@@ -417,9 +433,12 @@ function PageThree() {
                 <div className="nm">{p.name}</div>
                 <div className="pl">{p.place}</div>
               </td>
-              <td className="sp">{p.scope}</td>
+              <td className="sp">
+                {p.scope}
+                <em>{p.note}</em>
+              </td>
+              <td className="lvl">{p.levels}</td>
               <td className="area">{p.area}</td>
-              <td className="sys">{p.note}</td>
             </tr>
           ))}
         </tbody>

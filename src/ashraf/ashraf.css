@@ -196,7 +196,35 @@
   background: var(--amber);
 }
 
+.adisc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+  margin-top: 0.9em;
+}
+
+.adisc span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  padding: 0.28em 0.5em;
+}
+
+.adisc span:first-child {
+  color: var(--amber);
+  border-color: color-mix(in srgb, var(--amber) 65%, transparent);
+}
+
+.adisc span:last-child {
+  color: #fff;
+  border-style: dashed;
+}
+
 .acv-herostats {
+  margin-top: 1.15em;
   margin-top: 1.25em;
   display: grid;
   grid-template-columns: repeat(4, 1fr);

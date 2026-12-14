@@ -222,11 +222,13 @@ export type Project = {
   area: string;
   scope: string;
   note: string;
+  levels: string;
 };
 
 export const projects: Project[] = [
   {
     name: "Life Residence Complex",
+    levels: "Villas & blocks",
     place: "New Cairo · IC Group",
     area: "51,600 m²",
     scope: "10 blocks + 12 easy-life blocks + 25 villas, mall, two health clubs, gates",
@@ -234,6 +236,7 @@ export const projects: Project[] = [
   },
   {
     name: "Riyadh Heights Residential Complex",
+    levels: "B+G+3",
     place: "Riyadh, Saudi Arabia · Tabarak Holding",
     area: "14,000 m²",
     scope: "Basement + ground + 3 typical floors",
@@ -241,6 +244,7 @@ export const projects: Project[] = [
   },
   {
     name: "KIA Motors Headquarters",
+    levels: "2B+G+5",
     place: "Cairo–Alexandria desert road",
     area: "7,250 m²",
     scope: "Two basements + five typical floors",
@@ -248,6 +252,7 @@ export const projects: Project[] = [
   },
   {
     name: "Maadi Tower",
+    levels: "2B+G+11",
     place: "Maadi, Cairo",
     area: "1,000 m²",
     scope: "Two basements + ground + 11 floors",
@@ -255,6 +260,7 @@ export const projects: Project[] = [
   },
   {
     name: "Nkana Shopping Mall",
+    levels: "B+G+2",
     place: "Kitwe, Zambia",
     area: "7,120 m²",
     scope: "Basement slab, columns, retaining walls for two steel floors",
@@ -262,6 +268,7 @@ export const projects: Project[] = [
   },
   {
     name: "Union Aire Warehouse",
+    levels: "G",
     place: "Egypt",
     area: "33,800 m²",
     scope: "Warehouse slab and foundations",
@@ -269,6 +276,7 @@ export const projects: Project[] = [
   },
   {
     name: "IMC Radiotherapy Centre",
+    levels: "G",
     place: "Global Medical Centre",
     area: "570 m²",
     scope: "Bunker design for radiotherapy machines",
@@ -276,6 +284,7 @@ export const projects: Project[] = [
   },
   {
     name: "Mobile Radiotherapy Bunker",
+    levels: "G",
     place: "IEC Medical Systems",
     area: "170 m²",
     scope: "Prefabricated bunker units",
@@ -283,6 +292,7 @@ export const projects: Project[] = [
   },
   {
     name: "Second Technical School",
+    levels: "G+2",
     place: "Umm Al Quwain, UAE",
     area: "31,000 m²",
     scope: "School buildings and facilities",
@@ -290,6 +300,7 @@ export const projects: Project[] = [
   },
   {
     name: "Industrial Development & Workers' Bank",
+    levels: "2B+G+6",
     place: "New Cairo",
     area: "6,300 m²",
     scope: "Two basements + ground + 6 floors",
@@ -297,6 +308,7 @@ export const projects: Project[] = [
   },
   {
     name: "North Cairo Mills Upgrade",
+    levels: "G+5",
     place: "Al Salam City",
     area: "4,000 m²",
     scope: "New 5-storey steel building over an existing RC building",
@@ -304,6 +316,7 @@ export const projects: Project[] = [
   },
   {
     name: "Ahmed Orabi Bridge Landing",
+    levels: "—",
     place: "Mohandessin, Cairo",
     area: "—",
     scope: "Bridge landing executed by lift-slab / sliding methods",
@@ -311,6 +324,7 @@ export const projects: Project[] = [
   },
   {
     name: "Bantu Park Residential Complex",
+    levels: "Villas + centre",
     place: "Lusaka, Zambia",
     area: "12,000 m²",
     scope: "Villas and a sales-centre administration building",
@@ -318,6 +332,7 @@ export const projects: Project[] = [
   },
   {
     name: "Moon Valley 02 Mall",
+    levels: "B+G+2",
     place: "New Cairo · Arabia for Development",
     area: "2,200 m²",
     scope: "Basement + ground + two typical floors",
@@ -325,6 +340,7 @@ export const projects: Project[] = [
   },
   {
     name: "Pyramisa Blue Lagoon Services Building",
+    levels: "G+2",
     place: "Hurghada · Misr Real Estate",
     area: "900 m²",
     scope: "Heightening of an existing services building",

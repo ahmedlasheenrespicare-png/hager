@@ -92,6 +92,13 @@ function PageOne() {
           Senior Civil Engineer
         </div>
 
+        <div className="adisc">
+          <span>Structural design</span>
+          <span>Site supervision</span>
+          <span>Technical office</span>
+          <span>RC · PT · Steel · Precast</span>
+        </div>
+
         <div className="acv-herostats">
           {stats.map((s) => (
             <div className="acv-stat" key={s.label}>

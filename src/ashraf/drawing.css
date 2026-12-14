@@ -161,7 +161,7 @@
   font-weight: 600;
 }
 
-/* ---------- section ---------- */
+/* ---------- engineering motifs ---------- */
 
 .ds-sec {
   display: flex;
@@ -322,6 +322,116 @@
   top: -0.02em;
   font-size: 0.85em;
   color: var(--accent);
+}
+
+/* building section drawing */
+
+.eng-section {
+  width: 32mm;
+  height: auto;
+  display: block;
+  color: var(--ink);
+}
+
+.eng-note {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 4.8px;
+  letter-spacing: 0.04em;
+  fill: var(--muted);
+}
+
+.eng-caption {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 4.6px;
+  letter-spacing: 0.16em;
+  fill: var(--muted);
+}
+
+.eng-band {
+  height: 2.2mm;
+  margin-top: 0.8em;
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(16, 24, 32, 0.45) 0 0.8px,
+    transparent 0.8px 3px
+  );
+}
+
+/* discipline chips + systems line */
+
+.ds-disc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.28em;
+  margin-top: 0.7em;
+}
+
+.ds-disc span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  border: 1px solid var(--line);
+  padding: 0.22em 0.45em;
+}
+
+.ds-disc span:first-child {
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ds-systems {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  padding: 0.4em 0 0.5em;
+  border-bottom: 1px solid var(--line);
+}
+
+.ds-systems b {
+  color: var(--accent);
+  font-weight: 600;
+  letter-spacing: 0.18em;
+}
+
+.ds-head-fig {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.35em;
+  flex: 0 0 auto;
+}
+
+/* levels column in the project schedule */
+
+.ds-proj-sched td.lvl {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  text-align: center;
+  color: var(--ink);
+  border-left: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  width: 17mm;
+}
+
+.ds-proj-sched .sp em {
+  display: block;
+  font-style: normal;
+  font-size: 0.88em;
+  color: var(--accent);
+  margin-top: 0.12em;
+  letter-spacing: 0.01em;
 }
 
 /* ---------- dimension line ---------- */
