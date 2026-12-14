@@ -27,6 +27,7 @@ import {
 } from "./data";
 import "./drawing.css";
 import "./fusion.css";
+import "./fusion-variants.css";
 
 const ACCENTS: readonly Accent[] = [
   { id: "orange", color: "#e2601b", label: "برتقالي" },
@@ -36,11 +37,31 @@ const ACCENTS: readonly Accent[] = [
 
 const SAR = new Intl.NumberFormat("en-US");
 
-function Page({ children }: { children: ReactNode }) {
+export type FusionVariant = "plate" | "spine" | "board";
+
+function Page({
+  children,
+  variant,
+  no,
+  label,
+}: {
+  children: ReactNode;
+  variant: FusionVariant;
+  no: string;
+  label: string;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   useFitPage(ref);
   return (
     <section className="fx-page">
+      {variant === "spine" ? (
+        <aside className="fx-spine">
+          <span className="fx-spine-mark">A / L</span>
+          <span className="fx-spine-name">{label}</span>
+          <span className="fx-spine-rule" />
+          <span className="fx-spine-no">{no}</span>
+        </aside>
+      ) : null}
       <div className="fx-sheet" ref={ref}>
         {children}
       </div>
@@ -97,7 +118,7 @@ function TitleBlock({
   );
 }
 
-function PageOne() {
+function PageOne({ variant }: { variant: FusionVariant }) {
   const big = [
     { value: "16", suffix: "yrs", label: "Experience" },
     { value: "15", suffix: "", label: "Contracts executed" },
@@ -106,7 +127,7 @@ function PageOne() {
   ];
 
   return (
-    <Page>
+    <Page variant={variant} no="01" label="Ashraf Lasheen · Curriculum Vitae">
       <header className="fx-hero">
         <div className="fx-hero-top">
           <span>Curriculum Vitae — 2026</span>
@@ -254,9 +275,9 @@ function PageOne() {
   );
 }
 
-function PageTwo() {
+function PageTwo({ variant }: { variant: FusionVariant }) {
   return (
-    <Page>
+    <Page variant={variant} no="02" label="Contract portfolio">
       <header className="fx-head">
         <div className="fx-head-kicker">Schedule 01 · Contracting</div>
         <div className="fx-head-title">Contract portfolio</div>
@@ -339,9 +360,9 @@ function PageTwo() {
   );
 }
 
-function PageThree() {
+function PageThree({ variant }: { variant: FusionVariant }) {
   return (
-    <Page>
+    <Page variant={variant} no="03" label="Project schedule">
       <header className="fx-head">
         <div className="fx-head-kicker">Schedule 02 · Design &amp; supervision</div>
         <div className="fx-head-title">Project schedule</div>
@@ -426,17 +447,23 @@ function PageThree() {
   );
 }
 
-export default function FusionCv() {
+export default function FusionCv({
+  variant = "plate",
+  current = "ashraf-5",
+}: {
+  variant?: FusionVariant;
+  current?: string;
+}) {
   const [accent, setAccent] = useState("orange");
 
   return (
-    <div className="fx-root" data-accent={accent}>
+    <div className="fx-root" data-accent={accent} data-variant={variant}>
       <SheetStage className="fx-stage">
-        <PageOne />
-        <PageTwo />
-        <PageThree />
+        <PageOne variant={variant} />
+        <PageTwo variant={variant} />
+        <PageThree variant={variant} />
       </SheetStage>
-      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} views={VIEWS} current="ashraf-5" />
+      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} views={VIEWS} current={current} />
     </div>
   );
 }

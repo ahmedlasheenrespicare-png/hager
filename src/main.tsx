@@ -15,6 +15,8 @@ const TITLES = {
   "ashraf-3": "Eng. Ashraf Lasheen — CV · Bold",
   "ashraf-4": "Eng. Ashraf Lasheen — CV · Drawing Sheet",
   "ashraf-5": "Eng. Ashraf Lasheen — CV · Bold Plate",
+  "ashraf-6": "Eng. Ashraf Lasheen — CV · Bold Plate (Spine)",
+  "ashraf-7": "Eng. Ashraf Lasheen — CV · Bold Plate (Board)",
   mustafa: "Mustafa Ezz Al-Arab — Curriculum Vitae",
 };
 
@@ -41,6 +43,8 @@ function Root() {
   if (view === "ashraf-3") return <BoldCv />;
   if (view === "ashraf-4") return <DrawingCv />;
   if (view === "ashraf-5") return <FusionCv />;
+  if (view === "ashraf-6") return <FusionCv variant="spine" current="ashraf-6" />;
+  if (view === "ashraf-7") return <FusionCv variant="board" current="ashraf-7" />;
   return <AshrafCv />;
 }
 
