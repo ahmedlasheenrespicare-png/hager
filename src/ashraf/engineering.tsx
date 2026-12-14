@@ -3,7 +3,7 @@
  * a line-drawn building section and a hatched "cut" band.
  * Everything is vector, so it prints crisp at any size.
  */
-export function BuildingSection() {
+export function BuildingSection({ className = "" }: { className?: string }) {
   const left = 16;
   const right = 92;
   const mid = (left + right) / 2;
@@ -12,7 +12,12 @@ export function BuildingSection() {
   const ground = 46;
 
   return (
-    <svg viewBox="0 0 124 88" className="eng-section" role="img" aria-label="Typical reinforced-concrete frame section">
+    <svg
+      viewBox="0 0 124 88"
+      className={`eng-section ${className}`.trim()}
+      role="img"
+      aria-label="Typical reinforced-concrete frame section"
+    >
       <defs>
         <pattern id="eng-hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
           <line x1="0" y1="0" x2="0" y2="3" stroke="currentColor" strokeWidth="0.8" />
@@ -60,15 +65,15 @@ export function BuildingSection() {
       <text x="106" y={above[0] + 3} className="eng-note" fill="var(--accent)">
         +3
       </text>
-      <text x="106" y={ground + 2} className="eng-note">
+      <text x="106" y={ground + 2} className="eng-note" fill="currentColor" opacity="0.8">
         G
       </text>
-      <text x="106" y={below[1] + 2} className="eng-note">
+      <text x="106" y={below[1] + 2} className="eng-note" fill="currentColor" opacity="0.8">
         B2
       </text>
 
       {/* caption */}
-      <text x="0" y="86" className="eng-caption">
+      <text x="0" y="86" className="eng-caption" fill="currentColor" opacity="0.65">
         TYPICAL RC FRAME — B2 + G + 3
       </text>
     </svg>

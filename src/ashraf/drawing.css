@@ -337,14 +337,12 @@
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 4.8px;
   letter-spacing: 0.04em;
-  fill: var(--muted);
 }
 
 .eng-caption {
   font-family: "IBM Plex Mono", ui-monospace, monospace;
   font-size: 4.6px;
   letter-spacing: 0.16em;
-  fill: var(--muted);
 }
 
 .eng-band {
