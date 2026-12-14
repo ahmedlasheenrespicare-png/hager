@@ -1,15 +1,17 @@
 import { PrintIcon } from "../cv/Icons";
 
 export type Accent = { id: string; color: string; label: string };
+export type ToolbarView = { id: string; label: string; href: string };
 
 type Props = {
   accents: readonly Accent[];
   accent: string;
   onAccent: (id: string) => void;
-  current: "ashraf" | "mustafa";
+  views: readonly ToolbarView[];
+  current: string;
 };
 
-export default function CvToolbar({ accents, accent, onAccent, current }: Props) {
+export default function CvToolbar({ accents, accent, onAccent, views, current }: Props) {
   return (
     <div className="cv-toolbar" role="toolbar" aria-label="خيارات التصميم">
       <span className="tb-label">لون التصميم</span>
@@ -28,13 +30,12 @@ export default function CvToolbar({ accents, accent, onAccent, current }: Props)
         ))}
       </div>
       <span className="tb-divider" />
-      <div className="tb-switch" aria-label="اختيار السيرة الذاتية">
-        <a href="#ashraf" className={current === "ashraf" ? "is-on" : ""}>
-          أشرف
-        </a>
-        <a href="#mustafa" className={current === "mustafa" ? "is-on" : ""}>
-          مصطفى
-        </a>
+      <div className="tb-switch" aria-label="اختيار التصميم">
+        {views.map((v) => (
+          <a key={v.id} href={v.href} className={current === v.id ? "is-on" : ""}>
+            {v.label}
+          </a>
+        ))}
       </div>
       <span className="tb-divider" />
       <button type="button" className="tb-btn" onClick={() => window.print()}>

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import CvToolbar, { type Accent } from "../shared/CvToolbar";
+import { useFitPage, SheetStage } from "./sheet";
 import { CareerTimeline, HBars, MiniBar, StatsRow } from "./charts";
 import { CheckIcon, MailIcon, PhoneIcon, PinIcon } from "../cv/Icons";
 import {
@@ -22,6 +23,7 @@ import {
   stats,
 } from "./data";
 import "./ashraf.css";
+import { VIEWS } from "../shared/views";
 
 const ACCENTS: readonly Accent[] = [
   { id: "blueprint", color: "#1b4c73", label: "أزرق هندسي" },
@@ -30,31 +32,6 @@ const ACCENTS: readonly Accent[] = [
 ];
 
 const SAR = new Intl.NumberFormat("en-US");
-
-/* Fit a page's typography so its content always lands inside one A4 sheet. */
-function useFitPage(ref: RefObject<HTMLDivElement | null>) {
-  useEffect(() => {
-    const fit = () => {
-      const el = ref.current;
-      if (!el) return;
-      const steps = [1, 0.98, 0.96, 0.94, 0.92, 0.9, 0.88, 0.86, 0.84, 0.82];
-      let chosen = steps[steps.length - 1];
-      for (const s of steps) {
-        el.style.setProperty("--fs", String(s));
-        if (el.scrollHeight <= el.clientHeight + 1) {
-          chosen = s;
-          break;
-        }
-      }
-      el.style.setProperty("--fs", String(chosen));
-    };
-
-    fit();
-    if (document.fonts?.ready) document.fonts.ready.then(fit).catch(() => undefined);
-    window.addEventListener("resize", fit);
-    return () => window.removeEventListener("resize", fit);
-  }, [ref]);
-}
 
 function Page({ num, children }: { num: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -409,43 +386,16 @@ function PageThree() {
 
 export default function AshrafCv() {
   const [accent, setAccent] = useState<string>("blueprint");
-  const [scale, setScale] = useState(1);
-  const [stageHeight, setStageHeight] = useState(0);
-  const stageRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const update = () => {
-      const available = Math.min(window.innerWidth - 24, (210 / 25.4) * 96);
-      setScale(Math.max(0.3, Math.min(1, available / ((210 / 25.4) * 96))));
-      if (stageRef.current) setStageHeight(stageRef.current.offsetHeight);
-    };
-    update();
-    window.addEventListener("resize", update);
-    const t = window.setTimeout(update, 120);
-    return () => {
-      window.removeEventListener("resize", update);
-      window.clearTimeout(t);
-    };
-  }, []);
 
   return (
     <div className="acv-root" data-accent={accent}>
-      <div
-        className="acv-scale-box"
-        style={{ width: ((210 / 25.4) * 96) * scale, height: stageHeight * scale || undefined }}
-      >
-        <div
-          className="acv-stage"
-          ref={stageRef}
-          style={{ transform: `scale(${scale})`, transformOrigin: "top left" }}
-        >
-          <PageOne />
-          <PageTwo />
-          <PageThree />
-        </div>
-      </div>
+      <SheetStage className="acv-stage">
+        <PageOne />
+        <PageTwo />
+        <PageThree />
+      </SheetStage>
 
-      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} current="ashraf" />
+      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} views={VIEWS} current="ashraf" />
     </div>
   );
 }

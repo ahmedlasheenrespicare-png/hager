@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import CvPage from "./CvPage";
 import CvToolbar from "../shared/CvToolbar";
+import { VIEWS } from "../shared/views";
 import "./cv.css";
 
 const A4_HEIGHT_PX = (297 / 25.4) * 96; // 1122.5
@@ -99,6 +100,7 @@ export default function CvApp() {
         accents={ACCENTS}
         accent={accent}
         onAccent={(id) => setAccent(id as AccentId)}
+        views={VIEWS}
         current="mustafa"
       />
     </div>

@@ -772,6 +772,11 @@
   border-radius: 4px;
 }
 
+/* shared sheet scaler box (used by every CV design) */
+.cv-scale-outer {
+  position: relative;
+}
+
 /* ---------- toolbar ---------- */
 
 .cv-toolbar {
@@ -858,6 +863,29 @@
   height: 15px;
 }
 
+@media (max-width: 760px) {
+  .cv-toolbar {
+    gap: 8px;
+    padding: 7px 8px 7px 10px;
+    max-width: calc(100vw - 20px);
+  }
+  .cv-toolbar .tb-label {
+    display: none;
+  }
+  .cv-toolbar .swatch {
+    width: 16px;
+    height: 16px;
+  }
+  .tb-switch a {
+    padding: 4px 7px;
+    font-size: 10.5px;
+  }
+  .cv-toolbar .tb-btn {
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+}
+
 /* ---------- responsive ---------- */
 
 @media (max-width: 900px) {
@@ -896,6 +924,7 @@
     width: 210mm !important;
     overflow: visible !important;
   }
+  .cv-scale-outer,
   .cv-scale-box,
   .cv-scaler {
     width: auto !important;

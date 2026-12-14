@@ -3,15 +3,20 @@ import { createRoot } from "react-dom/client";
 import "./fonts.css";
 import "./index.css";
 import AshrafCv from "./ashraf/AshrafCv";
+import EditorialCv from "./ashraf/EditorialCv";
+import BoldCv from "./ashraf/BoldCv";
 import MustafaCv from "./cv/CvApp";
 
 const TITLES = {
-  ashraf: "Eng. Ashraf Lasheen — Curriculum Vitae",
+  ashraf: "Eng. Ashraf Lasheen — CV · Engineering",
+  "ashraf-2": "Eng. Ashraf Lasheen — CV · Editorial",
+  "ashraf-3": "Eng. Ashraf Lasheen — CV · Bold",
   mustafa: "Mustafa Ezz Al-Arab — Curriculum Vitae",
 };
 
 function currentView(): keyof typeof TITLES {
-  return window.location.hash.replace("#", "") === "mustafa" ? "mustafa" : "ashraf";
+  const hash = window.location.hash.replace("#", "");
+  return hash in TITLES ? (hash as keyof typeof TITLES) : "ashraf";
 }
 
 function Root() {
@@ -27,7 +32,10 @@ function Root() {
     document.title = TITLES[view];
   }, [view]);
 
-  return view === "mustafa" ? <MustafaCv /> : <AshrafCv />;
+  if (view === "mustafa") return <MustafaCv />;
+  if (view === "ashraf-2") return <EditorialCv />;
+  if (view === "ashraf-3") return <BoldCv />;
+  return <AshrafCv />;
 }
 
 createRoot(document.getElementById("root")!).render(
