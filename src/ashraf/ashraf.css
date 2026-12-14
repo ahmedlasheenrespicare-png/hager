@@ -1306,3 +1306,53 @@
     print-color-adjust: exact;
   }
 }
+
+/* ---------- toolbar font switcher ---------- */
+
+.tb-fonts {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tb-fonts button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: rgba(238, 246, 244, 0.72);
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease;
+  white-space: nowrap;
+}
+
+.tb-fonts button:hover {
+  color: #fff;
+}
+
+.tb-fonts button.is-on {
+  background: #eef6f4;
+  color: #0c2a2c;
+}
+
+/* keep the bar on one line once the font group joined the designs */
+
+.tb-switch,
+.tb-fonts {
+  max-width: 42vw;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.tb-switch::-webkit-scrollbar,
+.tb-fonts::-webkit-scrollbar {
+  display: none;
+}

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import CvToolbar, { type Accent } from "../shared/CvToolbar";
+import { FONTS, useCvFont } from "../shared/fonts";
 import { VIEWS } from "../shared/views";
 import { ColumnSchedule, Donut } from "./drawings";
 import { SheetStage, useFitPage } from "./sheet";
@@ -572,9 +573,10 @@ export default function DashboardCv({
   current?: string;
 }) {
   const [accent, setAccent] = useState("teal");
+  const [font, chooseFont] = useCvFont();
 
   return (
-    <div className="db-root" data-accent={accent} data-theme={theme}>
+    <div className="db-root" data-accent={accent} data-theme={theme} data-font={font}>
       <SheetStage className="db-stage">
         <PageOne />
         <PageTwo />
@@ -586,6 +588,9 @@ export default function DashboardCv({
         onAccent={setAccent}
         views={VIEWS}
         current={current}
+        fonts={FONTS}
+        font={font}
+        onFont={chooseFont}
       />
     </div>
   );

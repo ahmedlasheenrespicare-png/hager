@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import CvToolbar, { type Accent } from "../shared/CvToolbar";
+import { FONTS, useCvFont } from "../shared/fonts";
 import { VIEWS } from "../shared/views";
 import { MiniBar, StatsRow } from "./charts";
 import { ColumnSchedule, Donut, FigCaption } from "./drawings";
@@ -455,15 +456,25 @@ export default function FusionCv({
   current?: string;
 }) {
   const [accent, setAccent] = useState("orange");
+  const [font, chooseFont] = useCvFont();
 
   return (
-    <div className="fx-root" data-accent={accent} data-variant={variant}>
+    <div className="fx-root" data-accent={accent} data-variant={variant} data-font={font}>
       <SheetStage className="fx-stage">
         <PageOne variant={variant} />
         <PageTwo variant={variant} />
         <PageThree variant={variant} />
       </SheetStage>
-      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} views={VIEWS} current={current} />
+      <CvToolbar
+        accents={ACCENTS}
+        accent={accent}
+        onAccent={setAccent}
+        views={VIEWS}
+        current={current}
+        fonts={FONTS}
+        font={font}
+        onFont={chooseFont}
+      />
     </div>
   );
 }

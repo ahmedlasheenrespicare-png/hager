@@ -2,6 +2,7 @@ import { PrintIcon } from "../cv/Icons";
 
 export type Accent = { id: string; color: string; label: string };
 export type ToolbarView = { id: string; label: string; href: string };
+export type FontChoice = { id: string; label: string; stack: string };
 
 type Props = {
   accents: readonly Accent[];
@@ -9,9 +10,21 @@ type Props = {
   onAccent: (id: string) => void;
   views: readonly ToolbarView[];
   current: string;
+  fonts?: readonly FontChoice[];
+  font?: string;
+  onFont?: (id: string) => void;
 };
 
-export default function CvToolbar({ accents, accent, onAccent, views, current }: Props) {
+export default function CvToolbar({
+  accents,
+  accent,
+  onAccent,
+  views,
+  current,
+  fonts,
+  font,
+  onFont,
+}: Props) {
   return (
     <div className="cv-toolbar" role="toolbar" aria-label="خيارات التصميم">
       <span className="tb-label">لون التصميم</span>
@@ -29,6 +42,26 @@ export default function CvToolbar({ accents, accent, onAccent, views, current }:
           />
         ))}
       </div>
+      {fonts && fonts.length && onFont ? (
+        <>
+          <span className="tb-divider" />
+          <span className="tb-label">الخط</span>
+          <div className="tb-fonts" aria-label="اختيار الخط">
+            {fonts.map((f) => (
+              <button
+                type="button"
+                key={f.id}
+                style={{ fontFamily: f.stack }}
+                aria-pressed={font === f.id}
+                className={font === f.id ? "is-on" : ""}
+                onClick={() => onFont(f.id)}
+              >
+                {f.label}
+              </button>
+            ))}
+          </div>
+        </>
+      ) : null}
       <span className="tb-divider" />
       <div className="tb-switch" aria-label="اختيار التصميم">
         {views.map((v) => (

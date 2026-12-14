@@ -17,6 +17,29 @@
   --paper: #ffffff;
 }
 
+/* type choices */
+
+.fx-root[data-font="inter"] {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.fx-root[data-font="space"] {
+  --font-sans: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.fx-root[data-font="archivo"] {
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.fx-root[data-font="plex"] {
+  --font-sans: "IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.fx-root[data-font="space"] .fx-name {
+  font-size: 3.5em;
+  letter-spacing: -0.02em;
+}
+
 .fx-root[data-accent="red"] {
   --orange: #c8321f;
   --accent: #c8321f;
@@ -38,7 +61,9 @@
     radial-gradient(900px 520px at 14% -8%, rgba(226, 96, 27, 0.16), transparent 60%),
     linear-gradient(180deg, #e9e7e2 0%, #e0ded9 60%, #d9d7d1 100%);
   color: var(--ink);
-  font-family: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+
+  font-family: var(--font-sans);
 }
 
 .fx-stage {

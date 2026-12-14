@@ -22,12 +22,44 @@
   flex-direction: column;
   align-items: center;
   gap: 22px;
+  --font-sans: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+
   color: var(--ink);
-  font-family: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+  font-family: var(--font-sans);
   background:
     radial-gradient(760px 460px at 12% -6%, rgba(25, 194, 165, 0.16), transparent 62%),
     radial-gradient(680px 420px at 88% 4%, rgba(240, 166, 58, 0.1), transparent 60%),
     linear-gradient(180deg, #0c1620 0%, #080e14 100%);
+}
+
+/* type choices — the UI, the sheet and print all follow */
+
+.db-root[data-font="inter"] {
+  --font-sans: "Inter Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.db-root[data-font="space"] {
+  --font-sans: "Space Grotesk Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.db-root[data-font="archivo"] {
+  --font-sans: "Archivo Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.db-root[data-font="plex"] {
+  --font-sans: "IBM Plex Sans Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+/* Space Grotesk has a smaller cap height — nudge the big settings */
+
+.db-root[data-font="space"] .db-name {
+  font-size: 2.9em;
+  letter-spacing: -0.02em;
+}
+
+.db-root[data-font="space"] .db-h2 {
+  font-size: 1.8em;
+  letter-spacing: -0.01em;
 }
 
 .db-root[data-accent="sky"] {
