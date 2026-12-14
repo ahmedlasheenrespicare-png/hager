@@ -4,16 +4,51 @@
 
 /* الخط: القاهرة لكل النصوص، وبدون تباعد حروف (يفصل الحروف العربية) */
 
-.acv-ar,
+.acv-ar {
+  --font-ar: "Cairo", "Manrope Variable", "Segoe UI", sans-serif;
+
+  direction: rtl;
+  font-family: var(--font-ar);
+}
+
 .acv-ar * {
-  font-family: "Cairo", "Manrope Variable", "Segoe UI", sans-serif;
+  font-family: var(--font-ar);
   letter-spacing: normal !important;
   text-transform: none;
   hyphens: none;
 }
 
-.acv-ar {
-  direction: rtl;
+/* خطوط عربية بديلة — العربية من الخط، واللاتيني والأرقام من Manrope */
+
+.acv-ar[data-font="cairo"] {
+  --font-ar: "Cairo", "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+.acv-ar[data-font="tajawal"] {
+  --font-ar: "Tajawal", "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+.acv-ar[data-font="almarai"] {
+  --font-ar: "Almarai", "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+.acv-ar[data-font="plex"] {
+  --font-ar: "IBM Plex Sans Arabic", "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+.acv-ar[data-font="kufi"] {
+  --font-ar: "Noto Kufi Arabic", "Manrope Variable", "Segoe UI", sans-serif;
+}
+
+/* الخطوط الهندسية تحتاج متنًا أوسع قليلًا */
+
+.acv-ar[data-font="kufi"] .acv-sheet {
+  font-size: calc(11.6px * var(--fs, 1));
+}
+
+.acv-ar[data-font="tajawal"] .acv-sheet,
+.acv-ar[data-font="plex"] .acv-sheet {
+  font-size: calc(12.6px * var(--fs, 1));
 }
 
 .acv-ar .acv-sheet {

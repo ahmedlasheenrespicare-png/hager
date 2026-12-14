@@ -4,6 +4,7 @@ import { useFitPage, SheetStage } from "./sheet";
 import { CareerTimeline, HBars, MiniBar, StatsRow } from "./charts";
 import { CheckIcon, MailIcon, PhoneIcon, PinIcon } from "../cv/Icons";
 import { VIEWS } from "../shared/views";
+import { FONTS_AR, useCvFont } from "../shared/fonts";
 import { contractStats, contractTotal, portfolioStats, profile, software, contracts } from "./data";
 import {
   alsoDeliveredAr,
@@ -390,9 +391,10 @@ function PageThree() {
 
 export default function AshrafCvAr() {
   const [accent, setAccent] = useState<string>("blueprint");
+  const [font, chooseFont] = useCvFont("ashraf-cv-font-ar", "cairo");
 
   return (
-    <div className="acv-root acv-ar" data-accent={accent} dir="rtl" lang="ar">
+    <div className="acv-root acv-ar" data-accent={accent} data-font={font} dir="rtl" lang="ar">
       <SheetStage className="acv-stage">
         <PageOne />
         <PageTwo />
@@ -405,6 +407,9 @@ export default function AshrafCvAr() {
         onAccent={setAccent}
         views={VIEWS}
         current="ashraf-ar"
+        fonts={FONTS_AR}
+        font={font}
+        onFont={chooseFont}
       />
     </div>
   );
