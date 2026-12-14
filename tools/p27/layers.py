@@ -65,9 +65,7 @@ def man_mask(img):
     # his head and hair are the one place where his colour and the wall's are
     # the same: give the segmenter the shape so the tuft is never lost
     head = np.zeros((h, w), np.uint8)
-    cv2.ellipse(head, (461, 420), (50, 50), 0, 0, 360, 1, -1)
-    cv2.fillPoly(head, [np.array([(468, 330), (496, 326), (506, 338), (505, 366),
-                                  (466, 366)], np.int32)], 1)   # the tuft
+    cv2.ellipse(head, (461, 424), (50, 50), 0, 0, 360, 1, -1)
     gc[(head > 0) & (~cream)] = cv2.GC_FGD
     bgd, fgd = np.zeros((1, 65), np.float64), np.zeros((1, 65), np.float64)
     cv2.grabCut(cv2.cvtColor(np.clip(img, 0, 255).astype(np.uint8), cv2.COLOR_RGB2BGR),
@@ -100,7 +98,8 @@ def build():
     m = man_mask(img)
     m[:, DOOR[0]:DOOR[1]] = 1                       # the door column, full height
     m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
-    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.0)
+    m = cv2.medianBlur(m, 3)                        # no single-pixel steps on hair
+    a = cv2.GaussianBlur(m.astype(np.float32), (0, 0), 1.3)
     a = np.clip((a - 0.40) / 0.35, 0, 1)
     # his shadow on the floor has no hard edge: let it fade instead of cutting
     fade = np.clip((1470.0 - np.arange(h, dtype=np.float32)) / 90.0, 0, 1)
@@ -135,32 +134,48 @@ def build():
     cream = cream_key(img, grow=2)
     xs_all = np.arange(w)
 
-    # 1a. band of the digits: a smooth wall profile per row, built from the wall
-    #     that is visible, so the rebuilt wall never steps against the photo
-    for y in range(max(by0, y0), min(by1, y1)):
+    band = np.arange(max(by0, y0), min(by1, y1))
+
+    # 1a. band of the digits: the wall is rebuilt row by row from the wall that is
+    #     visible, smoothed along the row so it never steps against the photo
+    for y in band:
         row_t = m[y] > 0
         if not row_t.any():
             continue
-        ok = (~row_t) & (~cream[y])
-        xk = np.where(ok)[0]
+        xk = np.where((~row_t) & (~cream[y]))[0]
         if len(xk) < 8:
             continue
         prof = np.stack([np.interp(xs_all, xk, img[y, xk, c]) for c in range(3)], 1).astype(np.float32)
         prof = cv2.blur(prof.reshape(1, w, 3), (41, 1)).reshape(w, 3)
         bg[y, row_t] = prof[row_t]
 
-    # 1b. the floor: a vertical fill keeps the local tone, a horizontal one keeps
-    #     the far tone, and they cross-fade so no column ever gets a hard edge
+    # 1b. ... then each column of the band is bridged vertically too, because the
+    #     gaps between the glyphs run up and down, not across; averaging the two
+    #     keeps the local tone and kills the stepped edges
+    for x in range(bx0, bx1):
+        col = m[band, x] > 0
+        if not col.any():
+            continue
+        yk = band[(~col) & (~cream[band, x])]
+        if len(yk) < 4:
+            continue
+        yi = band[col]
+        for c in range(3):
+            bg[yi, x, c] = 0.5 * bg[yi, x, c] + 0.5 * np.interp(yi, yk, img[yk, x, c])
+
+    # 1c. below the type the floor moves in a vertical gradient, so a vertical
+    #     fill keeps the local tone and a horizontal one keeps the far tone; the
+    #     two cross-fade so no column ever gets a hard edge
     vfill = bg.copy()
     for x in range(bx0, bx1):
-        col_t = m[y1:, x] > 0
-        if not col_t.any():
+        col = m[y1:, x] > 0
+        if not col.any():
             continue
         ys_all = np.arange(y1, h)
-        yk = ys_all[~col_t]
+        yk = ys_all[~col]
         if len(yk) < 2:
             continue
-        yi = ys_all[col_t]
+        yi = ys_all[col]
         for c in range(3):
             vfill[yi, x, c] = np.interp(yi, yk, img[yk, x, c])
     hfill = bg.copy()
