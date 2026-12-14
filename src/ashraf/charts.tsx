@@ -72,9 +72,11 @@ export function MiniBar({ value, max }: { value: number; max: number }) {
 export function CareerTimeline({
   segments,
   years,
+  yearUnit = "yrs",
 }: {
   segments: { label: string; hint: string; years: number; from: number; to: number }[];
   years: number;
+  yearUnit?: string;
 }) {
   return (
     <div className="acv-tl">
@@ -93,7 +95,7 @@ export function CareerTimeline({
             <i className={idx === segments.length - 1 ? "is-now" : ""} />
             {s.label}
             <em>
-              {s.years} yrs · {s.from}–{s.to}
+              {s.years} {yearUnit} · {s.from}–{s.to}
             </em>
           </span>
         ))}

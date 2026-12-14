@@ -3,12 +3,14 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from "rea
 const A4_W = (210 / 25.4) * 96; // 793.7px
 
 /** Shrinks typography (via --fs) until a page's content fits its A4 sheet. */
-export function useFitPage(ref: RefObject<HTMLDivElement | null>) {
+export function useFitPage(ref: RefObject<HTMLDivElement | null>, min = 0.82) {
   useEffect(() => {
     const fit = () => {
       const el = ref.current;
       if (!el) return;
-      const steps = [1, 0.98, 0.96, 0.94, 0.92, 0.9, 0.88, 0.86, 0.84, 0.82];
+      const steps: number[] = [];
+      for (let s = 1; s > min + 1e-9; s -= 0.02) steps.push(Number(s.toFixed(2)));
+      steps.push(min);
       let chosen = steps[steps.length - 1];
       for (const s of steps) {
         el.style.setProperty("--fs", String(s));

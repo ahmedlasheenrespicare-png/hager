@@ -1,0 +1,262 @@
+/* ============================================================
+   النسخة العربية من التصميم الهندسي (01) — ضبط الاتجاه والخط
+   ============================================================ */
+
+/* الخط: القاهرة لكل النصوص، وبدون تباعد حروف (يفصل الحروف العربية) */
+
+.acv-ar,
+.acv-ar * {
+  font-family: "Cairo", "Manrope Variable", "Segoe UI", sans-serif;
+  letter-spacing: normal !important;
+  text-transform: none;
+  hyphens: none;
+}
+
+.acv-ar {
+  direction: rtl;
+}
+
+.acv-ar .acv-sheet {
+  font-size: calc(12.2px * var(--fs, 1));
+  line-height: 1.6;
+}
+
+/* أوزان القاهرة تنتهي عند 700 */
+
+.acv-ar .acv-name,
+.acv-ar .acv-head-title,
+.acv-ar .acv-sec-title,
+.acv-ar .acv-card-name,
+.acv-ar .acv-edu-degree,
+.acv-ar .acv-job-company,
+.acv-ar .acv-tl-total {
+  font-weight: 700;
+}
+
+.acv-ar .acv-name {
+  font-size: 2.9em;
+  line-height: 1.1;
+}
+
+.acv-ar .acv-role {
+  font-size: 0.9em;
+  font-weight: 600;
+  color: rgba(238, 245, 248, 0.86);
+}
+
+.acv-ar .acv-role .dot {
+  margin: 0 0.5em;
+}
+
+/* ---------- اتجاه العناصر ---------- */
+
+.acv-ar .acv-pageno {
+  right: auto;
+  left: 12mm;
+}
+
+.acv-ar .acv-hero::after {
+  right: auto;
+  left: -30mm;
+}
+
+.acv-ar .acv-main {
+  padding-right: 0;
+  padding-left: 7mm;
+}
+
+.acv-ar .acv-rail {
+  border-left: 0;
+  padding-left: 0;
+  border-right: 1px solid var(--line);
+  padding-right: 6mm;
+}
+
+.acv-ar .acv-stat {
+  padding: 0.75em 1.1em 0.9em 0;
+  border-left: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.acv-ar .acv-stat:first-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.acv-ar .acv-kpi {
+  border-left: 0;
+  border-right: 1px solid var(--line);
+}
+
+.acv-ar .acv-kpi:first-child {
+  border-right: 0;
+  padding-right: 0;
+}
+
+.acv-ar .acv-job {
+  padding-left: 0;
+  padding-right: 1.05em;
+}
+
+.acv-ar .acv-job::before {
+  left: auto;
+  right: 0;
+}
+
+.acv-ar .acv-list li {
+  padding-left: 0;
+  padding-right: 0.95em;
+}
+
+.acv-ar .acv-list li::before {
+  left: auto;
+  right: 0;
+}
+
+.acv-ar .acv-member {
+  padding-left: 0;
+  padding-right: 0.85em;
+}
+
+.acv-ar .acv-member::before {
+  left: auto;
+  right: 0;
+}
+
+.acv-ar .acv-edu {
+  border-left: 1px solid var(--line);
+  border-right: 3px solid var(--blue);
+  background: linear-gradient(260deg, var(--tint), #fff 70%);
+}
+
+.acv-ar .acv-edu-meta span::before {
+  margin-right: 0;
+  margin-left: 0.45em;
+}
+
+.acv-ar .acv-note {
+  border-left: 0;
+  padding-left: 0;
+  border-right: 2px solid var(--amber);
+  padding-right: 0.6em;
+}
+
+.acv-ar .acv-also-list span {
+  padding-left: 0;
+  padding-right: 0.85em;
+}
+
+.acv-ar .acv-also-list span::before {
+  left: auto;
+  right: 0;
+}
+
+.acv-ar .acv-card::after {
+  left: auto;
+  right: 0;
+}
+
+.acv-ar .acv-head-total {
+  margin-left: 0;
+  margin-right: auto;
+  text-align: left;
+}
+
+.acv-ar .acv-fact dd {
+  text-align: left;
+}
+
+/* ---------- الجداول ---------- */
+
+.acv-ar .acv-table thead th {
+  text-align: right;
+}
+
+.acv-ar .acv-table thead th.num,
+.acv-ar .acv-table td.num,
+.acv-ar .acv-table td.amount {
+  text-align: left;
+}
+
+.acv-ar .acv-table tfoot .label {
+  text-align: left;
+}
+
+.acv-ar .acv-table .p-ar {
+  text-align: right;
+  font-size: 0.88em;
+}
+
+.acv-ar .p-ar-sub {
+  margin-top: 0.1em;
+  font-size: 0.74em;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ---------- مقاسات تناسب العربية ---------- */
+
+.acv-ar .acv-lead {
+  font-size: 0.88em;
+  line-height: 1.75;
+  text-align: justify;
+}
+
+.acv-ar .acv-list li {
+  font-size: 0.79em;
+  line-height: 1.62;
+}
+
+.acv-ar .acv-skill {
+  font-size: 0.78em;
+  line-height: 1.55;
+}
+
+.acv-ar .acv-sec-title {
+  font-size: 0.8em;
+}
+
+.acv-ar .acv-rail-title {
+  font-size: 0.66em;
+}
+
+.acv-ar .acv-fact {
+  font-size: 0.74em;
+}
+
+.acv-ar .acv-contact-row {
+  font-size: 0.76em;
+}
+
+.acv-ar .acv-lang-name,
+.acv-ar .acv-lang-level {
+  font-size: 0.76em;
+}
+
+.acv-ar .acv-member {
+  font-size: 0.75em;
+}
+
+.acv-ar .acv-dots i {
+  margin-left: 0;
+}
+
+.acv-ar .acv-card-place,
+.acv-ar .acv-card-scope,
+.acv-ar .acv-card-note {
+  font-size: 0.72em;
+  line-height: 1.5;
+}
+
+.acv-ar .acv-head-sub .chip {
+  font-size: 0.62em;
+}
+
+.acv-ar .acv-kpi small,
+.acv-ar .acv-stat small {
+  font-size: 0.6em;
+}
+
+.acv-ar .acv-also-list span {
+  font-size: 0.78em;
+}
