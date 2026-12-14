@@ -10,6 +10,7 @@ import FusionCv from "./ashraf/FusionCv";
 import DashboardCv from "./ashraf/DashboardCv";
 import AshrafCvAr from "./ashraf/AshrafCvAr";
 import MustafaCv from "./cv/CvApp";
+import MustafaClinicalCv from "./mustafa/ClinicalCv";
 
 const TITLES = {
   ashraf: "Eng. Ashraf Lasheen — CV · Engineering",
@@ -23,6 +24,7 @@ const TITLES = {
   "ashraf-9": "Eng. Ashraf Lasheen — CV · Control Room (Paper)",
   "ashraf-ar": "م. أشرف لاشين — السيرة الذاتية (عربي)",
   mustafa: "Mustafa Ezz Al-Arab — Curriculum Vitae",
+  "mustafa-2": "Mustafa Ezz Al-Arab — CV · Clinical File",
 };
 
 function currentView(): keyof typeof TITLES {
@@ -44,6 +46,7 @@ function Root() {
   }, [view]);
 
   if (view === "mustafa") return <MustafaCv />;
+  if (view === "mustafa-2") return <MustafaClinicalCv />;
   if (view === "ashraf-2") return <EditorialCv />;
   if (view === "ashraf-3") return <BoldCv />;
   if (view === "ashraf-4") return <DrawingCv />;
