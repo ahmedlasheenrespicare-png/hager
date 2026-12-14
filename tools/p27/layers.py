@@ -131,8 +131,12 @@ def clean_bg(plate):
     for y in range(ey0, ey1):
         k = np.linspace(0, 1, ex1 - ex0 + 1).reshape(-1, 1)
         out[y, ex0:ex1 + 1] = out[y, ex0 - 1][None, :] * (1 - k) + out[y, ex1 + 1][None, :] * k
-    sub = six_a[..., None]
-    out[sy:sy + sh, sx:sx + sw] = out[sy:sy + sh, sx:sx + sw] * (1 - sub) + CREAM * sub
+    # the last digit is never baked in: the film draws it, and it is the one that
+    # dissolves into the 7. A baked copy would simply stay behind the dissolve.
+    # Only the wall behind it is kept, bridged across the slot's own rows.
+    for y in range(ey0, ey1):
+        k = np.linspace(0, 1, ex1 - ex0 + 1).reshape(-1, 1)
+        out[y, ex0:ex1 + 1] = out[y, ex0 - 1][None, :] * (1 - k) + out[y, ex1 + 1][None, :] * k
     print(f"clean 2026 · scale {s:.4f} · shift {6-loc[0]:+.0f},{250-loc[1]:+.0f} · match {score:.3f}")
     return out.astype(np.float32)
 
