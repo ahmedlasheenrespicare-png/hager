@@ -7,6 +7,7 @@ import EditorialCv from "./ashraf/EditorialCv";
 import BoldCv from "./ashraf/BoldCv";
 import DrawingCv from "./ashraf/DrawingCv";
 import FusionCv from "./ashraf/FusionCv";
+import DashboardCv from "./ashraf/DashboardCv";
 import MustafaCv from "./cv/CvApp";
 
 const TITLES = {
@@ -17,6 +18,7 @@ const TITLES = {
   "ashraf-5": "Eng. Ashraf Lasheen — CV · Bold Plate",
   "ashraf-6": "Eng. Ashraf Lasheen — CV · Bold Plate (Spine)",
   "ashraf-7": "Eng. Ashraf Lasheen — CV · Bold Plate (Board)",
+  "ashraf-8": "Eng. Ashraf Lasheen — CV · Control Room",
   mustafa: "Mustafa Ezz Al-Arab — Curriculum Vitae",
 };
 
@@ -45,6 +47,7 @@ function Root() {
   if (view === "ashraf-5") return <FusionCv />;
   if (view === "ashraf-6") return <FusionCv variant="spine" current="ashraf-6" />;
   if (view === "ashraf-7") return <FusionCv variant="board" current="ashraf-7" />;
+  if (view === "ashraf-8") return <DashboardCv />;
   return <AshrafCv />;
 }
 

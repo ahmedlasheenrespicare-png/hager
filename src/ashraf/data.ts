@@ -26,12 +26,14 @@ export type Job = {
   period: string;
   place: string;
   bullets: string[];
+  years: number;
   current?: boolean;
 };
 
 export const experience: Job[] = [
   {
     company: "Msaken Aljazeera Contracting Est.",
+    years: 13,
     role: "Technical Office Manager & Project Manager",
     period: "06/2013 — Present",
     place: "Qassim, Saudi Arabia · 13 years",
@@ -45,6 +47,7 @@ export const experience: Job[] = [
   },
   {
     company: "Arabia for Design & Engineering Consulting",
+    years: 3,
     role: "Structural Engineer (Design) & Site Engineer",
     period: "07/2010 — 03/2013",
     place: "Cairo, Egypt · 3 years",
