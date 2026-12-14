@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import CvPage from "./CvPage";
-import { PrintIcon } from "./Icons";
+import CvToolbar from "../shared/CvToolbar";
 import "./cv.css";
 
 const A4_HEIGHT_PX = (297 / 25.4) * 96; // 1122.5
@@ -95,28 +95,12 @@ export default function CvApp() {
         </div>
       </div>
 
-      <div className="cv-toolbar" role="toolbar" aria-label="خيارات التصميم">
-        <span className="tb-label">لون التصميم</span>
-        <div className="swatches">
-          {ACCENTS.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              title={a.label}
-              aria-label={a.label}
-              aria-pressed={accent === a.id}
-              className={`swatch${accent === a.id ? " is-active" : ""}`}
-              style={{ background: a.color }}
-              onClick={() => setAccent(a.id)}
-            />
-          ))}
-        </div>
-        <span className="tb-divider" />
-        <button type="button" className="tb-btn" onClick={() => window.print()}>
-          <PrintIcon />
-          طباعة / حفظ PDF
-        </button>
-      </div>
+      <CvToolbar
+        accents={ACCENTS}
+        accent={accent}
+        onAccent={(id) => setAccent(id as AccentId)}
+        current="mustafa"
+      />
     </div>
   );
 }

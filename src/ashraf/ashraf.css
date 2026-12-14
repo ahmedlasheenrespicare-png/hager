@@ -1,0 +1,1057 @@
+/* ============================================================
+   CV — Eng. Ashraf Lasheen — engineering / blueprint language
+   Print-first, three A4 pages, typography scaled in `em` off
+   `.acv-sheet` so each page can be auto-fitted independently.
+   ============================================================ */
+
+.acv-root {
+  --ink: #131c24;
+  --ink2: #3c4a56;
+  --muted: #6d7b87;
+  --paper: #ffffff;
+  --tint: #f4f6f7;
+  --line: #dee4e8;
+  --blue: #1b4c73;
+  --blue-deep: #0c2a40;
+  --blue-mid: #14405f;
+  --amber: #c1812f;
+  --amber-soft: #faf1e3;
+  --grid: rgba(255, 255, 255, 0.07);
+}
+
+.acv-root[data-accent="iron"] {
+  --blue: #3a4650;
+  --blue-deep: #1b232a;
+  --blue-mid: #2c3843;
+  --amber: #b87333;
+}
+
+.acv-root[data-accent="pine"] {
+  --blue: #2b5b50;
+  --blue-deep: #0d2b25;
+  --blue-mid: #1d443c;
+  --amber: #c1913f;
+}
+
+.acv-root {
+  min-height: 100vh;
+  padding: 34px 16px 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  background:
+    radial-gradient(950px 540px at 82% -6%, color-mix(in srgb, var(--blue) 14%, transparent), transparent 60%),
+    linear-gradient(180deg, #eef1f3 0%, #e6ebee 60%, #dfe6ea 100%);
+  color: var(--ink);
+  font-family: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+/* ---------- stage / pages ---------- */
+
+.acv-scale-box {
+  position: relative;
+}
+
+.acv-stage {
+  width: 210mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.acv-page {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  background: var(--paper);
+  border-radius: 2px;
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgba(10, 24, 34, 0.08),
+    0 18px 40px -14px rgba(10, 24, 34, 0.26),
+    0 44px 90px -44px rgba(10, 24, 34, 0.38);
+}
+
+.acv-sheet {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  font-size: calc(12.4px * var(--fs, 1));
+  line-height: 1.45;
+  overflow: hidden;
+}
+
+.acv-pageno {
+  position: absolute;
+  right: 12mm;
+  bottom: 6mm;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 8px;
+  letter-spacing: 0.22em;
+  color: var(--muted);
+}
+
+/* ---------- hero (page 1) ---------- */
+
+.acv-hero {
+  position: relative;
+  padding: 12mm 12mm 0;
+  color: #eef5f8;
+  background:
+    linear-gradient(160deg, var(--blue-deep) 0%, var(--blue-mid) 62%, var(--blue) 130%);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.acv-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, var(--grid) 0 1px, transparent 1px 7mm),
+    repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 7mm);
+  opacity: 0.7;
+  pointer-events: none;
+}
+
+.acv-hero::after {
+  content: "";
+  position: absolute;
+  right: -30mm;
+  top: -40mm;
+  width: 120mm;
+  height: 120mm;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow:
+    0 0 0 12mm rgba(255, 255, 255, 0.03),
+    0 0 0 26mm rgba(255, 255, 255, 0.02);
+  pointer-events: none;
+}
+
+.acv-hero > * {
+  position: relative;
+}
+
+.acv-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.acv-cv-label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--amber) 82%, #fff);
+}
+
+.acv-pmp {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.16em;
+  padding: 0.35em 0.7em;
+  border-radius: 3px;
+  color: #17212a;
+  background: var(--amber);
+  font-weight: 600;
+}
+
+.acv-name {
+  margin-top: 0.42em;
+  font-size: 3.05em;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  line-height: 0.94;
+  color: #fff;
+}
+
+.acv-name span {
+  color: color-mix(in srgb, var(--amber) 88%, #fff);
+}
+
+.acv-role {
+  margin-top: 0.5em;
+  font-size: 0.86em;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(238, 245, 248, 0.78);
+}
+
+.acv-role .dot {
+  display: inline-block;
+  width: 3px;
+  height: 3px;
+  margin: 0 0.55em;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: var(--amber);
+}
+
+.acv-herostats {
+  margin-top: 1.25em;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.acv-stat {
+  padding: 0.75em 0 0.9em 1.1em;
+  border-left: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.acv-stat:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.acv-stat b {
+  display: block;
+  font-family: "Manrope Variable", sans-serif;
+  font-size: 1.5em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #fff;
+}
+
+.acv-stat b i {
+  font-style: normal;
+  font-size: 0.52em;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-left: 0.12em;
+}
+
+.acv-stat small {
+  display: block;
+  margin-top: 0.45em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.58em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(238, 245, 248, 0.6);
+}
+
+/* ---------- body two-column ---------- */
+
+.acv-body {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 58mm;
+  padding: 8mm 12mm 11mm;
+}
+
+.acv-main {
+  padding-right: 7mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1.35em;
+  min-width: 0;
+}
+
+.acv-rail {
+  border-left: 1px solid var(--line);
+  padding-left: 6mm;
+  display: flex;
+  flex-direction: column;
+  gap: 1.25em;
+}
+
+/* ---------- section heading ---------- */
+
+.acv-sec {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  margin-bottom: 0.85em;
+}
+
+.acv-sec-num {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.1em;
+  color: #fff;
+  background: var(--blue);
+  padding: 0.28em 0.45em;
+  border-radius: 2px;
+}
+
+.acv-sec-title {
+  font-size: 0.74em;
+  font-weight: 800;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  color: var(--blue);
+  white-space: nowrap;
+}
+
+.acv-sec::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--line), transparent);
+}
+
+/* ---------- text blocks ---------- */
+
+.acv-lead {
+  font-size: 0.895em;
+  line-height: 1.62;
+  color: var(--ink2);
+  text-align: justify;
+  hyphens: auto;
+}
+
+.acv-lead strong {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+/* ---------- experience ---------- */
+
+.acv-job {
+  position: relative;
+  padding-left: 1.05em;
+  padding-bottom: 0.95em;
+}
+
+.acv-job + .acv-job {
+  border-top: 1px dashed var(--line);
+  padding-top: 0.95em;
+}
+
+.acv-job:last-child {
+  padding-bottom: 0;
+}
+
+.acv-job::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.42em;
+  width: 0.5em;
+  height: 0.5em;
+  border: 1.6px solid var(--amber);
+  border-radius: 1px;
+  background: #fff;
+}
+
+.acv-job.is-current::before {
+  background: var(--amber);
+}
+
+.acv-job-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+}
+
+.acv-job-company {
+  font-size: 1em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.25;
+}
+
+.acv-job-period {
+  flex: 0 0 auto;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.64em;
+  letter-spacing: 0.06em;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 7%, #fff);
+  border: 1px solid color-mix(in srgb, var(--blue) 16%, transparent);
+  border-radius: 3px;
+  padding: 0.35em 0.55em;
+  white-space: nowrap;
+}
+
+.acv-job-role {
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--ink2);
+  margin-top: 0.15em;
+}
+
+.acv-job-place {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.66em;
+  letter-spacing: 0.03em;
+  color: var(--muted);
+  margin-top: 0.2em;
+}
+
+.acv-list {
+  list-style: none;
+  margin-top: 0.4em;
+  display: grid;
+  gap: 0.15em;
+}
+
+.acv-list li {
+  position: relative;
+  padding-left: 0.95em;
+  font-size: 0.8em;
+  line-height: 1.5;
+  color: var(--ink2);
+}
+
+.acv-list li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.58em;
+  width: 0.32em;
+  height: 1px;
+  background: var(--amber);
+}
+
+/* ---------- education ---------- */
+
+.acv-edu {
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--blue);
+  border-radius: 3px;
+  padding: 0.7em 0.85em;
+  background: linear-gradient(100deg, var(--tint), #fff 70%);
+}
+
+.acv-edu + .acv-edu {
+  margin-top: 0.6em;
+}
+
+.acv-edu-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+.acv-edu-degree {
+  font-size: 0.94em;
+  font-weight: 800;
+  letter-spacing: -0.005em;
+}
+
+.acv-edu-period {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.acv-edu-school {
+  font-size: 0.79em;
+  color: var(--ink2);
+  margin-top: 0.15em;
+}
+
+.acv-edu-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25em 0.9em;
+  margin-top: 0.35em;
+  font-size: 0.72em;
+  color: var(--muted);
+}
+
+.acv-edu-meta span::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 4px;
+  margin-right: 0.45em;
+  vertical-align: middle;
+  border-radius: 999px;
+  background: var(--amber);
+}
+
+/* ---------- skills ---------- */
+
+.acv-skills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35em 1.1em;
+}
+
+.acv-skill {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+  font-size: 0.79em;
+  line-height: 1.42;
+  color: var(--ink2);
+}
+
+.acv-skill svg {
+  flex: 0 0 auto;
+  width: 0.85em;
+  height: 0.85em;
+  margin-top: 0.25em;
+  color: var(--blue);
+}
+
+/* ---------- rail ---------- */
+
+.acv-rail-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  font-size: 0.62em;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 0.7em;
+}
+
+.acv-rail-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.acv-contact {
+  display: grid;
+  gap: 0.45em;
+}
+
+.acv-contact-row {
+  display: flex;
+  gap: 0.5em;
+  align-items: flex-start;
+  font-size: 0.78em;
+  line-height: 1.4;
+  color: var(--ink2);
+  word-break: break-word;
+}
+
+.acv-contact-row svg {
+  flex: 0 0 auto;
+  width: 0.95em;
+  height: 0.95em;
+  margin-top: 0.18em;
+  color: var(--blue);
+}
+
+.acv-contact-row b {
+  display: block;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.74em;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.1em;
+}
+
+.acv-facts {
+  display: grid;
+  gap: 0.32em;
+}
+
+.acv-fact {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  font-size: 0.76em;
+  padding-bottom: 0.3em;
+  border-bottom: 1px dotted var(--line);
+}
+
+.acv-fact:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+
+.acv-fact dt {
+  color: var(--muted);
+}
+
+.acv-fact dd {
+  font-weight: 600;
+  text-align: right;
+  color: var(--ink);
+}
+
+.acv-lang {
+  display: grid;
+  gap: 0.4em;
+}
+
+.acv-lang-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5em;
+}
+
+.acv-lang-name {
+  font-size: 0.8em;
+  font-weight: 700;
+}
+
+.acv-lang-level {
+  display: block;
+  font-size: 0.68em;
+  color: var(--muted);
+}
+
+.acv-dots {
+  display: flex;
+  gap: 3px;
+}
+
+.acv-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 999px;
+  background: var(--line);
+}
+
+.acv-dots i.on {
+  background: var(--blue);
+}
+
+.acv-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3em;
+}
+
+.acv-pill {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.64em;
+  letter-spacing: 0.04em;
+  padding: 0.3em 0.5em;
+  border-radius: 2px;
+  border: 1px solid var(--line);
+  background: var(--tint);
+  color: var(--ink2);
+}
+
+.acv-member {
+  font-size: 0.77em;
+  line-height: 1.45;
+  color: var(--ink2);
+  padding-left: 0.85em;
+  position: relative;
+}
+
+.acv-member + .acv-member {
+  margin-top: 0.35em;
+}
+
+.acv-member::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.55em;
+  width: 0.32em;
+  height: 0.32em;
+  border-radius: 1px;
+  background: var(--amber);
+}
+
+/* ---------- page head (pages 2–3) ---------- */
+
+.acv-head {
+  position: relative;
+  padding: 11mm 12mm 8mm;
+  color: #eef5f8;
+  background: linear-gradient(140deg, var(--blue-deep) 0%, var(--blue-mid) 70%, var(--blue) 130%);
+  overflow: hidden;
+  flex: 0 0 auto;
+}
+
+.acv-head::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(90deg, var(--grid) 0 1px, transparent 1px 7mm);
+  pointer-events: none;
+}
+
+.acv-head > * {
+  position: relative;
+}
+
+.acv-head-kicker {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--amber) 85%, #fff);
+}
+
+.acv-head-title {
+  margin-top: 0.35em;
+  font-size: 1.85em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
+}
+
+.acv-head-sub {
+  margin-top: 0.35em;
+  font-size: 0.78em;
+  color: rgba(238, 245, 248, 0.72);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4em 0.9em;
+  align-items: center;
+}
+
+.acv-head-sub .chip {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.85em;
+  letter-spacing: 0.08em;
+  padding: 0.25em 0.55em;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 2px;
+}
+
+.acv-head-total {
+  margin-left: auto;
+  text-align: right;
+}
+
+.acv-head-total b {
+  display: block;
+  font-size: 1.35em;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+
+.acv-head-total small {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.58em;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(238, 245, 248, 0.6);
+}
+
+.acv-content {
+  flex: 1 0 auto;
+  padding: 7mm 12mm 12mm;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---------- contracts table ---------- */
+
+.acv-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.acv-table thead th {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.58em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: left;
+  padding: 0 0.5em 0.55em;
+  border-bottom: 1.2px solid var(--ink);
+}
+
+.acv-table thead th.num,
+.acv-table td.num {
+  text-align: right;
+}
+
+.acv-table tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.acv-table tbody tr:nth-child(even) {
+  background: #fafbfc;
+}
+
+.acv-table td {
+  padding: 0.42em 0.5em;
+  vertical-align: top;
+}
+
+.acv-table td.idx {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  color: var(--muted);
+  width: 2.2em;
+  padding-top: 0.62em;
+}
+
+.acv-table .p-ar {
+  font-family: "Cairo", "Manrope Variable", sans-serif;
+  font-size: 0.86em;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink);
+  direction: rtl;
+  text-align: left;
+}
+
+.acv-table .p-en {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: var(--ink2);
+  line-height: 1.35;
+  margin-top: 0.1em;
+}
+
+.acv-table .p-scope {
+  font-size: 0.7em;
+  line-height: 1.4;
+  color: var(--muted);
+  margin-top: 0.05em;
+}
+
+.acv-table td.amount {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78em;
+  font-weight: 500;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  white-space: nowrap;
+  padding-top: 0.6em;
+}
+
+.acv-table tfoot td {
+  padding: 0.6em 0.5em 0;
+  border-top: 1.2px solid var(--ink);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.78em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.acv-table tfoot .label {
+  text-align: right;
+  color: var(--muted);
+  font-size: 0.85em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.acv-note {
+  margin-top: 0.9em;
+  font-size: 0.7em;
+  color: var(--muted);
+  display: flex;
+  gap: 0.5em;
+  align-items: baseline;
+  border-left: 2px solid var(--amber);
+  padding-left: 0.6em;
+}
+
+/* ---------- project cards ---------- */
+
+.acv-projects {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.55em 0.75em;
+}
+
+.acv-card {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.6em 0.7em;
+  background: #fff;
+  position: relative;
+  overflow: hidden;
+}
+
+.acv-card::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--amber);
+  opacity: 0.75;
+}
+
+.acv-card-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6em;
+}
+
+.acv-card-name {
+  font-size: 0.85em;
+  font-weight: 800;
+  line-height: 1.25;
+  letter-spacing: -0.005em;
+}
+
+.acv-card-area {
+  flex: 0 0 auto;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  letter-spacing: 0.02em;
+  color: var(--blue);
+  background: color-mix(in srgb, var(--blue) 7%, #fff);
+  padding: 0.2em 0.4em;
+  border-radius: 2px;
+  white-space: nowrap;
+}
+
+.acv-card-place {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 0.2em;
+}
+
+.acv-card-scope {
+  font-size: 0.74em;
+  line-height: 1.42;
+  color: var(--ink2);
+  margin-top: 0.28em;
+}
+
+.acv-card-note {
+  font-size: 0.67em;
+  color: var(--amber);
+  margin-top: 0.22em;
+  font-weight: 600;
+}
+
+.acv-also {
+  margin-top: 0.85em;
+  border-top: 1px dashed var(--line);
+  padding-top: 0.6em;
+}
+
+.acv-also-title {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.58em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.35em;
+}
+
+.acv-also-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.15em 1.1em;
+  font-size: 0.73em;
+  color: var(--ink2);
+}
+
+.acv-also-list span {
+  position: relative;
+  padding-left: 0.85em;
+  line-height: 1.5;
+}
+
+.acv-also-list span::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0.6em;
+  width: 0.3em;
+  height: 1px;
+  background: var(--muted);
+}
+
+/* ---------- shared toolbar additions ---------- */
+
+.tb-switch {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.tb-switch a {
+  font-family: "Manrope Variable", "Cairo", sans-serif;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: rgba(238, 246, 244, 0.72);
+  text-decoration: none;
+  padding: 5px 11px;
+  border-radius: 999px;
+  transition: background 0.18s ease, color 0.18s ease;
+}
+
+.tb-switch a:hover {
+  color: #fff;
+}
+
+.tb-switch a.is-on {
+  background: #eef6f4;
+  color: #0c2a2c;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 900px) {
+  .acv-root {
+    padding: 14px 0 120px;
+  }
+  .acv-stage {
+    width: auto;
+  }
+}
+
+/* ---------- print ---------- */
+
+@media print {
+  .acv-root {
+    padding: 0 !important;
+    background: #fff !important;
+    min-height: 0;
+    display: block;
+    gap: 0;
+  }
+  .acv-scale-box {
+    width: auto !important;
+    height: auto !important;
+  }
+  .acv-stage {
+    width: 210mm !important;
+    gap: 0 !important;
+    transform: none !important;
+  }
+  .acv-page {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .acv-page:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+  .acv-page,
+  .acv-page * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

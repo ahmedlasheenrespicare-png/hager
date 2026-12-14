@@ -1,4 +1,21 @@
-# CV — Mustafa Ezz Al-Arab Mohammed
+# CV designs — print-ready A4
+
+Two CVs live in this app, switchable from the toolbar (or via the URL hash):
+
+| View | URL | Person | Pages |
+| --- | --- | --- | --- |
+| default | `/` or `#ashraf` | **Eng. Ashraf Lasheen** — Technical Office Manager / Project Manager (Civil) | 3 |
+| alt | `#mustafa` | **Mustafa Ezz Al-Arab Mohammed** — Medical Sales Representative | 1 |
+
+## CV — Eng. Ashraf Lasheen
+
+Engineering / blueprint visual language: dark gridded hero with a stats band, mono technical labels,
+`01…04` numbered sections. Page 1 profile + experience + education + skills + personal rail;
+page 2 the 15-contract Msaken Aljazeera portfolio (Arabic name, English name, scope, SAR value, total);
+page 3 twelve design & supervision projects plus an "also delivered" strip.
+Files: `src/ashraf/{data.ts,AshrafCv.tsx,ashraf.css}`.
+
+## CV — Mustafa Ezz Al-Arab Mohammed
 
 تصميم سيرة ذاتية احترافية (Senior Medical Sales) على مقاس A4، مبني بـ React + Vite + Tailwind،
 وجاهز للطباعة أو الحفظ كملف PDF من المتصفح.
