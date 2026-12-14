@@ -1,0 +1,863 @@
+/* ============================================================
+   CV design 04 — “Drawing Sheet” — engineering drawing plate:
+   framed border, title block, schedule tables, dimension rules.
+   ============================================================ */
+
+.ds-root {
+  --ink: #101820;
+  --ink2: #37424c;
+  --muted: #6f7a83;
+  --accent: #b8461d;
+  --paper: #f8f7f3;
+  --line: #c9c7bf;
+  --faint: #e6e4dc;
+  /* tokens consumed by the shared chart components */
+  --blue: #101820;
+  --amber: #b8461d;
+  --tint: #f1efe8;
+}
+
+.ds-root[data-accent="ink"] {
+  --accent: #14536f;
+  --amber: #14536f;
+}
+
+.ds-root[data-accent="green"] {
+  --accent: #3d6b3a;
+  --amber: #3d6b3a;
+}
+
+.ds-root {
+  min-height: 100vh;
+  padding: 34px 16px 132px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  background:
+    radial-gradient(900px 520px at 20% -10%, rgba(184, 70, 29, 0.14), transparent 62%),
+    linear-gradient(180deg, #e9e8e3 0%, #e1e0da 60%, #dad9d3 100%);
+  color: var(--ink);
+  font-family: "Manrope Variable", "Segoe UI", system-ui, sans-serif;
+}
+
+.ds-stage {
+  width: 210mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+.ds-page {
+  position: relative;
+  width: 210mm;
+  height: 297mm;
+  background: var(--paper);
+  overflow: hidden;
+  box-shadow:
+    0 1px 2px rgba(20, 26, 30, 0.14),
+    0 18px 40px -16px rgba(20, 26, 30, 0.32),
+    0 44px 90px -46px rgba(20, 26, 30, 0.45);
+}
+
+/* faint drawing grid */
+.ds-page::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(16, 24, 32, 0.045) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(16, 24, 32, 0.045) 0 1px, transparent 1px 5mm);
+  pointer-events: none;
+}
+
+.ds-sheet {
+  position: relative;
+  margin: 6mm;
+  width: calc(210mm - 12mm);
+  height: calc(297mm - 12mm);
+  border: 1.4px solid var(--ink);
+  display: flex;
+  flex-direction: column;
+  font-size: calc(14px * var(--fs, 1));
+  line-height: 1.45;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--paper) 70%, transparent);
+}
+
+/* corner tick */
+.ds-sheet::before {
+  content: "";
+  position: absolute;
+  top: 2mm;
+  left: 2mm;
+  width: 4mm;
+  height: 4mm;
+  border: 1px solid var(--accent);
+  border-right: 0;
+  border-bottom: 0;
+  pointer-events: none;
+}
+
+.ds-body {
+  flex: 1 0 auto;
+  padding: 7mm 8mm 5mm;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* ---------- header ---------- */
+
+.ds-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2em;
+  border-bottom: 1.4px solid var(--ink);
+  padding-bottom: 0.7em;
+}
+
+.ds-head-label {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.ds-name {
+  margin-top: 0.18em;
+  font-size: 2.75em;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 0.95;
+  text-transform: uppercase;
+}
+
+.ds-roles {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink2);
+  margin-top: 0.5em;
+}
+
+.ds-head-right {
+  text-align: right;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.54em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+.ds-head-right b {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- section ---------- */
+
+.ds-sec {
+  display: flex;
+  align-items: center;
+  gap: 0.55em;
+  margin-bottom: 0.75em;
+}
+
+.ds-sec-no {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.06em;
+  color: var(--paper);
+  background: var(--ink);
+  padding: 0.22em 0.4em;
+}
+
+.ds-sec-title {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.6em;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-transform: uppercase;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.ds-sec-line {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+  position: relative;
+}
+
+.ds-sec-line::before,
+.ds-sec-line::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  width: 1px;
+  height: 5px;
+  background: var(--ink);
+}
+
+.ds-sec-line::before {
+  left: 0;
+}
+
+.ds-sec-line::after {
+  right: 0;
+}
+
+/* ---------- columns ---------- */
+
+.ds-cols {
+  flex: 1 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 52mm;
+  gap: 6mm;
+  padding-top: 1.3em;
+}
+
+.ds-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15em;
+}
+
+.ds-rail {
+  border-left: 1px dashed var(--line);
+  padding-left: 5mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.9em;
+}
+
+/* ---------- text ---------- */
+
+.ds-lead {
+  font-size: 0.83em;
+  line-height: 1.6;
+  color: var(--ink2);
+}
+
+.ds-lead strong {
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.ds-job {
+  display: grid;
+  grid-template-columns: 14mm minmax(0, 1fr);
+  gap: 0.8em;
+  position: relative;
+}
+
+.ds-job + .ds-job {
+  margin-top: 0.75em;
+  padding-top: 0.75em;
+  border-top: 1px solid var(--faint);
+}
+
+.ds-job-dates {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  letter-spacing: 0.02em;
+  line-height: 1.5;
+  color: var(--accent);
+  padding-top: 0.15em;
+}
+
+.ds-job-company {
+  font-size: 0.84em;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+}
+
+.ds-job-role {
+  font-size: 0.76em;
+  font-weight: 600;
+  color: var(--ink2);
+  margin-top: 0.1em;
+}
+
+.ds-job-place {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.52em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 0.2em;
+}
+
+.ds-list {
+  list-style: none;
+  margin-top: 0.3em;
+  display: grid;
+  gap: 0.1em;
+}
+
+.ds-list li {
+  position: relative;
+  padding-left: 0.9em;
+  font-size: 0.75em;
+  line-height: 1.45;
+  color: var(--ink2);
+}
+
+.ds-list li::before {
+  content: "▸";
+  position: absolute;
+  left: 0;
+  top: -0.02em;
+  font-size: 0.85em;
+  color: var(--accent);
+}
+
+/* ---------- dimension line ---------- */
+
+.ds-dim {
+  display: flex;
+  gap: 2px;
+  margin-top: 1em;
+}
+
+.ds-dim-seg {
+  position: relative;
+  min-width: 2em;
+  border-top: 1px solid var(--ink);
+  padding-top: 0.4em;
+  display: flex;
+}
+
+.ds-dim-seg::before,
+.ds-dim-seg::after {
+  content: "";
+  position: absolute;
+  top: -4px;
+  width: 1px;
+  height: 9px;
+  background: var(--ink);
+}
+
+.ds-dim-seg::before {
+  left: 0;
+}
+
+.ds-dim-seg::after {
+  right: 0;
+}
+
+.ds-dim-seg span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ds-dim-seg.is-now {
+  border-top-color: var(--accent);
+}
+
+.ds-dim-seg.is-now::before,
+.ds-dim-seg.is-now::after {
+  background: var(--accent);
+}
+
+.ds-dim-seg.is-now span {
+  color: var(--accent);
+}
+
+/* ---------- education ---------- */
+
+.ds-edu {
+  border-left: 2px solid var(--accent);
+  padding-left: 0.65em;
+}
+
+.ds-edu + .ds-edu {
+  margin-top: 0.55em;
+}
+
+.ds-edu-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8em;
+}
+
+.ds-edu-degree {
+  font-size: 0.8em;
+  font-weight: 800;
+}
+
+.ds-edu-period {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.ds-edu-sub {
+  font-size: 0.72em;
+  color: var(--ink2);
+  margin-top: 0.1em;
+}
+
+.ds-edu-meta {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-top: 0.15em;
+}
+
+/* ---------- rail ---------- */
+
+.ds-rail-title {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.52em;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent);
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.3em;
+  margin-bottom: 0.45em;
+}
+
+.ds-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5em;
+  font-size: 0.68em;
+  padding: 0.14em 0;
+  border-bottom: 1px dotted var(--faint);
+}
+
+.ds-row:last-child {
+  border-bottom: 0;
+}
+
+.ds-row dt,
+.ds-row span:first-child {
+  color: var(--muted);
+}
+
+.ds-row dd,
+.ds-row span:last-child {
+  font-weight: 600;
+  text-align: right;
+  color: var(--ink);
+}
+
+.ds-block {
+  font-size: 0.68em;
+  line-height: 1.5;
+  color: var(--ink2);
+  word-break: break-word;
+}
+
+.ds-block + .ds-block {
+  margin-top: 0.2em;
+}
+
+.ds-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.22em;
+}
+
+.ds-chip {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.02em;
+  border: 1px solid var(--line);
+  padding: 0.2em 0.35em;
+  color: var(--ink2);
+}
+
+/* ---------- title block ---------- */
+
+.ds-titleblock {
+  flex: 0 0 auto;
+  display: grid;
+  grid-template-columns: 12mm 1fr 1.5fr 1.4fr 12mm 16mm;
+  border-top: 1.4px solid var(--ink);
+  margin: 0 3mm 3mm;
+}
+
+.ds-tb {
+  padding: 0.35em 0.45em 0.4em;
+  border-right: 1px solid var(--line);
+  min-width: 0;
+}
+
+.ds-tb:last-child {
+  border-right: 0;
+}
+
+.ds-tb small {
+  display: block;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.45em;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.15em;
+}
+
+.ds-tb b {
+  display: block;
+  font-size: 0.6em;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- pages 2–3 ---------- */
+
+.ds-pagehead {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2em;
+  border-bottom: 1.4px solid var(--ink);
+  padding-bottom: 0.6em;
+  margin-bottom: 0.9em;
+}
+
+.ds-h2 {
+  margin-top: 0.15em;
+  font-size: 1.55em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.ds-h2 em {
+  font-style: normal;
+  color: var(--accent);
+}
+
+.ds-meta {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.54em;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+  line-height: 1.7;
+  white-space: nowrap;
+}
+
+/* totals strip */
+
+.ds-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1em;
+  border: 1px solid var(--ink);
+  padding: 0.4em 0.6em;
+  margin-bottom: 0.7em;
+}
+
+.ds-total span {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.ds-total b {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.95em;
+  letter-spacing: 0.02em;
+}
+
+.ds-total b em {
+  font-style: normal;
+  color: var(--accent);
+  font-size: 0.8em;
+  margin-right: 0.35em;
+}
+
+/* schedule table */
+
+.ds-sched {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--ink);
+}
+
+.ds-sched thead th {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 0.4em 0.5em;
+}
+
+.ds-sched thead th.num {
+  text-align: right;
+}
+
+.ds-sched tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.ds-sched tbody tr:last-child {
+  border-bottom: 0;
+}
+
+.ds-sched tbody tr:nth-child(even) {
+  background: rgba(16, 24, 32, 0.025);
+}
+
+.ds-sched td {
+  padding: 0.44em 0.5em;
+  vertical-align: top;
+}
+
+.ds-sched td.idx {
+  width: 2em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.55em;
+  color: var(--accent);
+  font-weight: 600;
+  padding-top: 0.55em;
+}
+
+.ds-sched .ar {
+  font-family: "Cairo", sans-serif;
+  font-size: 0.8em;
+  font-weight: 700;
+  line-height: 1.4;
+  direction: rtl;
+  text-align: left;
+}
+
+.ds-sched .en {
+  font-size: 0.73em;
+  font-weight: 700;
+  margin-top: 0.04em;
+}
+
+.ds-sched .sc {
+  font-size: 0.67em;
+  color: var(--muted);
+}
+
+.ds-sched td.amount {
+  text-align: right;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.72em;
+  font-weight: 600;
+  white-space: nowrap;
+  padding-top: 0.5em;
+}
+
+.ds-note {
+  margin-top: 0.55em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* project schedule */
+
+.ds-proj-sched {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--ink);
+}
+
+.ds-proj-sched thead th {
+  background: var(--ink);
+  color: var(--paper);
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.48em;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  text-align: left;
+  padding: 0.38em 0.45em;
+}
+
+.ds-proj-sched thead th.num {
+  text-align: right;
+}
+
+.ds-proj-sched tbody tr {
+  border-bottom: 1px solid var(--line);
+}
+
+.ds-proj-sched tbody tr:nth-child(even) {
+  background: rgba(16, 24, 32, 0.025);
+}
+
+.ds-proj-sched td {
+  padding: 0.36em 0.45em;
+  vertical-align: top;
+}
+
+.ds-proj-sched td.idx {
+  width: 1.8em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.52em;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.ds-proj-sched .nm {
+  font-size: 0.72em;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.ds-proj-sched .pl {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-top: 0.1em;
+}
+
+.ds-proj-sched .sp {
+  font-size: 0.67em;
+  color: var(--ink2);
+  line-height: 1.35;
+}
+
+.ds-proj-sched td.area {
+  text-align: right;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.62em;
+  white-space: nowrap;
+}
+
+.ds-proj-sched td.sys {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.52em;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+  width: 26mm;
+}
+
+.ds-also {
+  margin-top: 0.6em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.53em;
+  line-height: 1.65;
+  color: var(--ink2);
+}
+
+.ds-also b {
+  color: var(--accent);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-right: 0.5em;
+}
+
+/* ---------- shared chart tuning ---------- */
+
+.ds-root .acv-kpis {
+  border-top: 1px solid var(--ink);
+  border-bottom: 1px solid var(--ink);
+  margin-bottom: 0.7em;
+}
+
+.ds-root .acv-kpi {
+  border-left: 1px solid var(--line);
+}
+
+.ds-root .acv-kpi b {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 1.05em;
+  color: var(--ink);
+}
+
+.ds-root .acv-kpi b i {
+  color: var(--accent);
+}
+
+.ds-root .acv-chart {
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: transparent;
+  margin-bottom: 0.7em;
+}
+
+.ds-root .acv-bar-track,
+.ds-root .acv-bar-track i,
+.ds-root .acv-mini,
+.ds-root .acv-mini i {
+  border-radius: 0;
+}
+
+/* ---------- responsive ---------- */
+
+@media (max-width: 900px) {
+  .ds-root {
+    padding: 14px 0 120px;
+  }
+  .ds-stage {
+    width: auto;
+  }
+}
+
+/* ---------- print ---------- */
+
+@media print {
+  .ds-root {
+    padding: 0 !important;
+    background: #fff !important;
+    min-height: 0;
+    display: block;
+  }
+  .ds-stage {
+    width: 210mm !important;
+    gap: 0 !important;
+    transform: none !important;
+  }
+  .ds-page {
+    box-shadow: none !important;
+    margin: 0 !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .ds-page:not(:last-child) {
+    break-after: page;
+    page-break-after: always;
+  }
+  .ds-page,
+  .ds-page * {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

@@ -7,9 +7,10 @@ Two CVs live in this app, switchable from the toolbar (or via the URL hash):
 | ١ هندسي (blueprint) | `/` or `#ashraf` | **Eng. Ashraf Lasheen** | 3 |
 | ٢ تحريري (editorial) | `#ashraf-2` | **Eng. Ashraf Lasheen** | 3 |
 | ٣ جسور (bold) | `#ashraf-3` | **Eng. Ashraf Lasheen** | 3 |
+| ٤ لوحة رسم (drawing sheet) | `#ashraf-4` | **Eng. Ashraf Lasheen** | 3 |
 | مصطفى | `#mustafa` | **Mustafa Ezz Al-Arab Mohammed** | 1 |
 
-All three Ashraf designs share the same content (`src/ashraf/data.ts`) and the same statistics
+All Ashraf designs share the same content (`src/ashraf/data.ts`) and the same statistics
 components (`src/ashraf/charts.tsx`); each has its own layout + stylesheet.
 
 ## CV — Eng. Ashraf Lasheen
