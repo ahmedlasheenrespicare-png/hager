@@ -4,8 +4,9 @@ export const profile = {
   initials: "ME",
   title: "Medical Sales Representative",
   subtitle: "Cardiology · Interventional Radiology · Riyadh, Saudi Arabia",
+  summaryLead: "Medical sales professional with 12+ years",
   summary:
-    "Medical sales professional with 12+ years across vascular surgery, interventional cardiology and radiology. Today I own urgent transcatheter heart-valve supply to cath labs, NUPCO and health clusters across the Kingdom — direct to department or through the warehouse.",
+    " across vascular surgery, interventional cardiology and radiology. Today I own urgent transcatheter heart-valve supply to cath labs, NUPCO and health clusters across the Kingdom — direct to department or through the warehouse.",
   phone: "+966 568289825",
   email: "mostafaezz163@gmail.com",
   location: "Riyadh, Saudi Arabia",
@@ -93,7 +94,7 @@ export const skills = [
 export const education = {
   degree: "Bachelor of Law",
   school: "Faculty of Law",
-  note: "Legal background supporting contracts, tenders and negotiation.",
+  note: "Legal background that supports contracts, tenders and negotiation.",
 };
 
 export const courses = [
@@ -132,4 +133,4 @@ export const agencies = [
   { name: "Sterylab", focus: "Radiology" },
 ];
 
-export const previousBrands = ["Lemaitre · USA", "Jotec · Germany", "AngioDynamics", "EvenMore"];
+export const previousBrands = ["Lemaitre (USA)", "Jotec (Germany)", "AngioDynamics", "EvenMore"];

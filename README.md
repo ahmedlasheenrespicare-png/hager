@@ -26,13 +26,22 @@ side rail is printed.
 | File | Purpose |
 | --- | --- |
 | `src/cv/CvApp.tsx` | Page shell, accent themes, one-page auto-fit, mobile scaling, print toolbar |
-| `src/cv/CvPage.tsx` | The A4 sheet: dark rail (contact, languages, personal, education, courses) + main column |
+| `src/cv/CvPage.tsx` | The A4 sheet: dark rail (contact, languages, personal, education, courses, agencies) + main column (profile, award, experience timeline, strengths, skills, coverage) |
 | `src/cv/data.ts` | All CV content in one typed file — edit here, nothing else |
 | `src/cv/cv.css` | Layout, theme tokens (4 accent palettes), `@media print` rules |
 | `src/cv/Icons.tsx` | Inline SVG icons (no icon dependency) |
 
 Typography sizes are declared in `em` relative to `.cv-content`, so the fit algorithm can shave a few
 percent off and always land on a single page, regardless of tiny content changes.
+
+## Highlights included
+
+- **Top Logistics Award — Attieh Medico, 2025** (gold highlight card under the profile).
+- Urgent supply of **transcatheter heart valves (TAVI)** to all cardiac cath labs in the Kingdom.
+- Supply to **NUPCO** (National Unified Procurement Company) and all **health clusters**.
+- Each hospital's own supply mechanism: **direct to department or through the warehouse**.
+- **Agencies handled:** Edwards Lifesciences, Cordis, Argon Medical, Sterylab — plus Lemaitre, Jotec,
+  AngioDynamics and EvenMore.
 
 ## Notes
 

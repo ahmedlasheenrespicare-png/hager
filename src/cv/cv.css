@@ -353,6 +353,15 @@
   white-space: nowrap;
 }
 
+.agency-also-label {
+  display: block;
+  font-size: 0.82em;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: rgba(234, 243, 241, 0.42);
+  margin-bottom: 0.25em;
+}
+
 .agency-also {
   margin-top: 0.7em;
   font-size: 0.7em;

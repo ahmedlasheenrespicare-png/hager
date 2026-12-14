@@ -130,7 +130,10 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
                 <span className="agency-focus">{a.focus}</span>
               </div>
             ))}
-            <div className="agency-also">Also · {previousBrands.join(" · ")}</div>
+            <div className="agency-also">
+              <span className="agency-also-label">Also handled</span>
+              {previousBrands.join(" · ")}
+            </div>
           </RailBlock>
 
           <div className="rail-foot">References on request</div>
@@ -154,10 +157,8 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
           </header>
 
           <p className="summary">
-            <strong>Sales professional with 12+ years of experience</strong> across medical devices,
-            vascular and organ-surgery supplies, and FMCG distribution. Trusted by private and
-            governmental hospitals in Riyadh to own the full commercial cycle — hospital access,
-            product presentation, invoicing, collection and direct delivery to departments.
+            <strong>{profile.summaryLead}</strong>
+            {profile.summary}
           </p>
 
           <aside className="award">
@@ -228,7 +229,7 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
           </Section>
 
           <div className="coverage">
-            <div className="coverage-label">Hospital coverage · Riyadh</div>
+            <div className="coverage-label">Coverage · Kingdom cath labs &amp; Riyadh hospitals</div>
             <div className="coverage-list">
               {coverage.map((c) => (
                 <span key={c}>{c}</span>
