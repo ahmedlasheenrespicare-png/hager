@@ -63,6 +63,19 @@ export function PrintIcon({ className }: IconProps) {
   );
 }
 
+export function TrophyIcon({ className }: IconProps) {
+  return (
+    <svg {...base} className={className}>
+      <path d="M7.5 4.2h9v4.2a4.5 4.5 0 0 1-9 0Z" />
+      <path d="M7.5 5.4H5.1v1.3a2.6 2.6 0 0 0 2.4 2.6" />
+      <path d="M16.5 5.4h2.4v1.3a2.6 2.6 0 0 1-2.4 2.6" />
+      <path d="M12 12.9v3.4" />
+      <path d="M8.6 19.6h6.8" />
+      <path d="M9.8 16.3h4.4l.7 3.3H9.1Z" />
+    </svg>
+  );
+}
+
 export function DownloadIcon({ className }: IconProps) {
   return (
     <svg {...base} className={className}>

@@ -329,6 +329,38 @@
   background: color-mix(in srgb, var(--gold) 70%, transparent);
 }
 
+.agency-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.6em;
+  padding: 0.24em 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+.agency-name {
+  font-size: 0.87em;
+  font-weight: 700;
+  letter-spacing: 0.015em;
+  color: var(--rail-ink);
+}
+
+.agency-focus {
+  font-size: 0.66em;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.agency-also {
+  margin-top: 0.7em;
+  font-size: 0.7em;
+  line-height: 1.55;
+  color: rgba(234, 243, 241, 0.6);
+  letter-spacing: 0.01em;
+}
+
 .rail-foot {
   margin-top: auto;
   font-size: 0.68em;
@@ -425,6 +457,52 @@
 .summary strong {
   color: var(--ink);
   font-weight: 700;
+}
+
+/* award */
+
+.award {
+  display: flex;
+  gap: 0.75em;
+  align-items: flex-start;
+  padding: 0.72em 0.85em;
+  border-radius: 6px;
+  background:
+    linear-gradient(105deg, color-mix(in srgb, var(--gold) 13%, #fff) 0%, #fffdf8 62%, #fff 100%);
+  border: 1px solid color-mix(in srgb, var(--gold) 38%, #fff);
+  border-left: 3px solid var(--gold);
+}
+
+.award-badge {
+  flex: 0 0 auto;
+  width: 2.1em;
+  height: 2.1em;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: #7a5a1d;
+  background: color-mix(in srgb, var(--gold) 26%, #fff);
+  border: 1px solid color-mix(in srgb, var(--gold) 45%, #fff);
+}
+
+.award-badge svg {
+  width: 1.15em;
+  height: 1.15em;
+}
+
+.award-title {
+  font-size: 0.86em;
+  font-weight: 800;
+  letter-spacing: 0.005em;
+  color: #5c451a;
+  line-height: 1.35;
+}
+
+.award-text {
+  margin-top: 0.25em;
+  font-size: 0.775em;
+  line-height: 1.5;
+  color: #6b5637;
 }
 
 /* section heading */

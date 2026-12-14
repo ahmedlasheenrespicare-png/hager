@@ -1,13 +1,15 @@
 import type { ReactNode, Ref } from "react";
-import { CheckIcon, MailIcon, PhoneIcon, PinIcon } from "./Icons";
+import { CheckIcon, MailIcon, PhoneIcon, PinIcon, TrophyIcon } from "./Icons";
 import {
-  brands,
+  agencies,
+  award,
   courses,
   coverage,
   education,
   experience,
   languages,
   personal,
+  previousBrands,
   profile,
   skills,
   strengths,
@@ -121,14 +123,14 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
             ))}
           </RailBlock>
 
-          <RailBlock title="Brands handled">
-            <div className="course">
-              {brands.map((b) => (
-                <div className="brand-line" key={b}>
-                  {b}
-                </div>
-              ))}
-            </div>
+          <RailBlock title="Agencies handled">
+            {agencies.map((a) => (
+              <div className="agency-row" key={a.name}>
+                <span className="agency-name">{a.name}</span>
+                <span className="agency-focus">{a.focus}</span>
+              </div>
+            ))}
+            <div className="agency-also">Also · {previousBrands.join(" · ")}</div>
           </RailBlock>
 
           <div className="rail-foot">References on request</div>
@@ -137,14 +139,14 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
         {/* ---------------- main ---------------- */}
         <main className="cv-main">
           <header className="cv-header">
-            <div className="kicker">Medical Sales · Vascular &amp; Surgical</div>
+            <div className="kicker">Medical Sales · Cardiology · Interventional Radiology</div>
             <h1 className="cv-name">
               Mustafa Ezz Al-Arab <em>Mohammed</em>
             </h1>
             <div className="cv-role">
               <span>{profile.title}</span>
               <span className="sep" />
-              <span>12+ Years Experience</span>
+              <span>12+ Years</span>
               <span className="sep" />
               <span>Riyadh, KSA</span>
             </div>
@@ -157,6 +159,16 @@ export default function CvPage({ innerRef }: { innerRef?: Ref<HTMLDivElement> })
             governmental hospitals in Riyadh to own the full commercial cycle — hospital access,
             product presentation, invoicing, collection and direct delivery to departments.
           </p>
+
+          <aside className="award">
+            <div className="award-badge">
+              <TrophyIcon />
+            </div>
+            <div>
+              <div className="award-title">{award.title}</div>
+              <p className="award-text">{award.text}</p>
+            </div>
+          </aside>
 
           <Section title="Experience" num="01">
             <div className="timeline">

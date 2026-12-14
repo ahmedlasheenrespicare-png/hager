@@ -3,12 +3,17 @@ export const profile = {
   fullName: "Mustafa Ezz Al-Arab Mohammed",
   initials: "ME",
   title: "Medical Sales Representative",
-  subtitle: "Vascular & Surgical Supplies · Riyadh, Saudi Arabia",
+  subtitle: "Cardiology · Interventional Radiology · Riyadh, Saudi Arabia",
   summary:
-    "Sales professional with 12+ years of experience across medical devices, vascular and organ-surgery supplies, and FMCG distribution. Trusted by private and governmental hospitals in Riyadh to manage the full cycle — from hospital access and product presentation to invoicing, collection and direct delivery to departments.",
+    "Medical sales professional with 12+ years across vascular surgery, interventional cardiology and radiology. Today I own urgent transcatheter heart-valve supply to cath labs, NUPCO and health clusters across the Kingdom — direct to department or through the warehouse.",
   phone: "+966 568289825",
   email: "mostafaezz163@gmail.com",
   location: "Riyadh, Saudi Arabia",
+};
+
+export const award = {
+  title: "Top Logistics Award — Attieh Medico, 2025",
+  text: "Awarded at company level for the fastest supply and the most reliable supply mechanism across all hospitals — direct delivery to department or through the warehouse.",
 };
 
 export type Job = {
@@ -29,11 +34,12 @@ export const experience: Job[] = [
     period: "2022 — Present",
     place: "Riyadh, KSA",
     current: true,
-    text: "Selling and supporting medical consumables with all private and governmental hospitals in Riyadh (NUPCO, King Faisal Hospital, Dr. Sulaiman Al Habib Group, NGHA, Military Hospital, King Fahad Hospital, Kingdom Hospital).",
+    text: "Selling and supporting cardiology and vascular consumables to all private and governmental hospitals in Riyadh.",
     bullets: [
-      "Building and maintaining daily relationships with purchasing departments, warehouses and clinical staff.",
-      "Securing final receipts for all invoices and following up on payment and collection cycles.",
-      "Managing direct delivery of orders to the requesting hospital departments.",
+      "Urgent supply of transcatheter heart valves to all cath labs across the Kingdom.",
+      "Supplying NUPCO (National Unified Procurement Company) and all health clusters.",
+      "Running each hospital's supply mechanism — direct to department or via warehouse.",
+      "Cath lab and interventional-radiology consumables, from order to final invoice.",
     ],
   },
   {
@@ -74,14 +80,14 @@ export const strengths = [
 ];
 
 export const skills = [
+  "Cath lab & interventional radiology",
+  "Urgent supply logistics",
   "Medical devices & consumables",
-  "Hospital accounts",
+  "NUPCO & health clusters",
   "Negotiation",
   "Collection & receivables",
   "Team coaching",
-  "Governmental & private hospitals",
   "Computer skills",
-  "FMCG distribution",
 ];
 
 export const education = {
@@ -110,12 +116,20 @@ export const personal = [
 
 export const coverage = [
   "NUPCO",
-  "King Faisal Hospital",
+  "All health clusters",
+  "King Faisal",
   "Dr. Sulaiman Al Habib",
   "NGHA",
   "Military Hospital",
-  "King Fahad Hospital",
+  "King Fahad",
   "Kingdom Hospital",
 ];
 
-export const brands = ["Lemaitre · USA", "Jotec · Germany", "AngioDynamics", "EvenMore"];
+export const agencies = [
+  { name: "Edwards Lifesciences", focus: "Heart valves" },
+  { name: "Cordis", focus: "Cardiology" },
+  { name: "Argon Medical", focus: "Interventional" },
+  { name: "Sterylab", focus: "Radiology" },
+];
+
+export const previousBrands = ["Lemaitre · USA", "Jotec · Germany", "AngioDynamics", "EvenMore"];
