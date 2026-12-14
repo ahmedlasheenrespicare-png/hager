@@ -127,16 +127,29 @@ def clean_bg(plate):
     yr = np.load(os.path.join(ASSETS, "year.npz"))
     six_a = yr["six"].astype(np.float32)
     sx, sy, sw, sh = [int(v) for v in yr["slot"]]
-    ex0, ex1, ey0, ey1 = sx - 10, sx + sw + 10, sy - 6, sy + sh + 20
-    for y in range(ey0, ey1):
+    # the digit *and* its خيال on the floor: both are the film's to draw, so the
+    # plate keeps only the wall behind the digit and plain floor under it
+    ex0, ex1, ey0 = sx - 10, sx + sw + 10, sy - 6
+    ey1 = min(h, sy + sh + int(REF_LEN) + 30)
+    for y in range(ey0, min(ey1, sy + sh)):          # behind the digit: wall
         k = np.linspace(0, 1, ex1 - ex0 + 1).reshape(-1, 1)
         out[y, ex0:ex1 + 1] = out[y, ex0 - 1][None, :] * (1 - k) + out[y, ex1 + 1][None, :] * k
-    # the last digit is never baked in: the film draws it, and it is the one that
-    # dissolves into the 7. A baked copy would simply stay behind the dissolve.
-    # Only the wall behind it is kept, bridged across the slot's own rows.
-    for y in range(ey0, ey1):
-        k = np.linspace(0, 1, ex1 - ex0 + 1).reshape(-1, 1)
-        out[y, ex0:ex1 + 1] = out[y, ex0 - 1][None, :] * (1 - k) + out[y, ex1 + 1][None, :] * k
+    ramp = np.minimum(np.arange(ex1 - ex0 + 1), np.arange(ex1 - ex0, -1, -1)) / 40.0
+    ramp = np.clip(ramp, 0, 1) ** 0.8
+    for y in range(min(ey1, sy + sh), ey1):          # its خيال: plain floor, locally toned
+        tone = out[y, min(w - 2, ex1 + 2)]
+        out[y, ex0:ex1 + 1] = (out[y, ex0:ex1 + 1] * (1 - ramp[:, None])
+                               + tone[None, :] * ramp[:, None])
+    # soften the patch into the floor around it: the floor is a smooth wash, so a
+    # blurred copy of the neighbourhood is the honest answer and leaves no edge
+    py0, py1 = min(ey1, sy + sh) - 26, min(h, ey1 + 40)
+    px0, px1 = max(0, ex0 - 36), min(w, ex1 + 37)
+    patch = out[py0:py1, px0:px1].copy()
+    msk = np.zeros(patch.shape[:2], np.float32)
+    msk[:, ex0 - px0:ex1 - px0 + 1] = 1.0
+    msk = cv2.GaussianBlur(msk, (0, 0), 9.0)
+    soft = cv2.GaussianBlur(patch, (0, 0), 13.0)
+    out[py0:py1, px0:px1] = patch * (1 - msk[..., None]) + soft * msk[..., None]
     print(f"clean 2026 · scale {s:.4f} · shift {6-loc[0]:+.0f},{250-loc[1]:+.0f} · match {score:.3f}")
     return out.astype(np.float32)
 
