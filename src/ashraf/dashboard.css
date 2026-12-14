@@ -863,3 +863,157 @@
     print-color-adjust: exact;
   }
 }
+
+/* ============================================================
+   Light skin — same panel, printed on paper.
+   ============================================================ */
+
+.db-root[data-theme="light"] {
+  --bg: #eef1f1;
+  --ink: #101a23;
+  --muted: #64757f;
+  --line: rgba(16, 26, 35, 0.13);
+  --faint: rgba(16, 26, 35, 0.055);
+  --accent: #0f8f7c;
+  --accent-2: #b57a12;
+  --paper: #ffffff;
+
+  color: var(--ink);
+  background:
+    radial-gradient(760px 460px at 12% -6%, rgba(15, 143, 124, 0.14), transparent 62%),
+    radial-gradient(680px 420px at 88% 4%, rgba(181, 122, 18, 0.1), transparent 60%),
+    linear-gradient(180deg, #f3f5f4 0%, #e7ebea 100%);
+}
+
+.db-root[data-theme="light"][data-accent="sky"] {
+  --accent: #2563c9;
+  --accent-2: #0f8f7c;
+}
+
+.db-root[data-theme="light"][data-accent="amber"] {
+  --accent: #b57a12;
+  --accent-2: #0f8f7c;
+}
+
+.db-root[data-theme="light"] .db-page {
+  background:
+    repeating-linear-gradient(0deg, rgba(16, 26, 35, 0.045) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(16, 26, 35, 0.045) 0 1px, transparent 1px 5mm),
+    #f7f9f8;
+  box-shadow:
+    0 1px 2px rgba(16, 26, 35, 0.1),
+    0 20px 44px -20px rgba(16, 26, 35, 0.28);
+}
+
+.db-root[data-theme="light"] .db-card,
+.db-root[data-theme="light"] .db-tile {
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 26, 35, 0.05);
+}
+
+.db-root[data-theme="light"] .db-name,
+.db-root[data-theme="light"] .db-tile b,
+.db-root[data-theme="light"] .db-job-co,
+.db-root[data-theme="light"] .db-row span:last-child,
+.db-root[data-theme="light"] .db-tl-co,
+.db-root[data-theme="light"] .db-h2,
+.db-root[data-theme="light"] .db-head-meta b,
+.db-root[data-theme="light"] .db-rank-label b,
+.db-root[data-theme="light"] .db-foot b,
+.db-root[data-theme="light"] .db-sched .nm,
+.db-root[data-theme="light"] .db-sched td.amount {
+  color: var(--ink);
+}
+
+.db-root[data-theme="light"] .db-role,
+.db-root[data-theme="light"] .db-chip {
+  color: rgba(16, 26, 35, 0.74);
+}
+
+.db-root[data-theme="light"] .db-chip {
+  background: rgba(16, 26, 35, 0.035);
+}
+
+.db-root[data-theme="light"] .db-text,
+.db-root[data-theme="light"] .db-list li,
+.db-root[data-theme="light"] .db-sched .ar {
+  color: rgba(16, 26, 35, 0.84);
+}
+
+.db-root[data-theme="light"] .db-text strong {
+  color: #000;
+}
+
+.db-root[data-theme="light"] .db-sched td.lvl {
+  color: rgba(16, 26, 35, 0.8);
+}
+
+.db-root[data-theme="light"] .db-sched .sp {
+  color: rgba(16, 26, 35, 0.68);
+}
+
+.db-root[data-theme="light"] .db-sched .en .sc {
+  color: rgba(16, 26, 35, 0.45);
+}
+
+.db-root[data-theme="light"] .db-rank-label {
+  color: rgba(16, 26, 35, 0.82);
+}
+
+.db-root[data-theme="light"] .db-sched thead th {
+  background: #f1f3f2;
+  color: var(--muted);
+  border-bottom-color: var(--line);
+}
+
+.db-root[data-theme="light"] .db-sched tbody tr:nth-child(even) {
+  background: rgba(16, 26, 35, 0.025);
+}
+
+.db-root[data-theme="light"] .db-live i {
+  box-shadow: 0 0 0 3px rgba(15, 143, 124, 0.16);
+}
+
+/* charts on paper */
+
+.db-root[data-theme="light"] .dsg-col-fill {
+  border-color: rgba(16, 26, 35, 0.45);
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(16, 26, 35, 0.45) 0 0.8px,
+    transparent 0.8px 2.6px
+  );
+}
+
+.db-root[data-theme="light"] .dsg-col-fill[data-peak="yes"] {
+  border-color: var(--accent);
+  background: repeating-linear-gradient(
+    45deg,
+    color-mix(in srgb, var(--accent) 85%, #000) 0 1px,
+    color-mix(in srgb, var(--accent) 16%, transparent) 1px 2.6px
+  );
+}
+
+.db-root[data-theme="light"] .dsg-cols-plot {
+  border-bottom-color: rgba(16, 26, 35, 0.4);
+}
+
+.db-root[data-theme="light"] .dsg-legend i.solid {
+  background: var(--ink);
+}
+
+.db-root[data-theme="light"] .db-tile::before {
+  background: linear-gradient(90deg, var(--accent), transparent 78%);
+}
+
+/* print: the light skin is already paper */
+
+@media print {
+  .db-root[data-theme="light"],
+  .db-root[data-theme="light"] .db-page {
+    background: #fff !important;
+  }
+  .db-root[data-theme="light"] .db-page {
+    box-shadow: none !important;
+  }
+}

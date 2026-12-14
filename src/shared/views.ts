@@ -9,5 +9,6 @@ export const VIEWS: readonly ToolbarView[] = [
   { id: "ashraf-6", label: "٦ دمج·شريط", href: "#ashraf-6" },
   { id: "ashraf-7", label: "٧ دمج·لوح", href: "#ashraf-7" },
   { id: "ashraf-8", label: "٨ لوحة", href: "#ashraf-8" },
+  { id: "ashraf-9", label: "٩ لوحة بيضاء", href: "#ashraf-9" },
   { id: "mustafa", label: "مصطفى", href: "#mustafa" },
 ];

@@ -27,10 +27,16 @@ import {
 import "./drawing.css";
 import "./dashboard.css";
 
-const ACCENTS: readonly Accent[] = [
+const ACCENTS_DARK: readonly Accent[] = [
   { id: "teal", color: "#19c2a5", label: "أخضر مائي" },
   { id: "sky", color: "#3d8bff", label: "أزرق" },
   { id: "amber", color: "#f0a63a", label: "كهرماني" },
+];
+
+const ACCENTS_LIGHT: readonly Accent[] = [
+  { id: "teal", color: "#0f8f7c", label: "أخضر مائي" },
+  { id: "sky", color: "#2563c9", label: "أزرق" },
+  { id: "amber", color: "#b57a12", label: "كهرماني" },
 ];
 
 const NUM = new Intl.NumberFormat("en-US");
@@ -556,17 +562,31 @@ function PageThree() {
   );
 }
 
-export default function DashboardCv() {
+export type DashboardTheme = "dark" | "light";
+
+export default function DashboardCv({
+  theme = "dark",
+  current = "ashraf-8",
+}: {
+  theme?: DashboardTheme;
+  current?: string;
+}) {
   const [accent, setAccent] = useState("teal");
 
   return (
-    <div className="db-root" data-accent={accent}>
+    <div className="db-root" data-accent={accent} data-theme={theme}>
       <SheetStage className="db-stage">
         <PageOne />
         <PageTwo />
         <PageThree />
       </SheetStage>
-      <CvToolbar accents={ACCENTS} accent={accent} onAccent={setAccent} views={VIEWS} current="ashraf-8" />
+      <CvToolbar
+        accents={theme === "light" ? ACCENTS_LIGHT : ACCENTS_DARK}
+        accent={accent}
+        onAccent={setAccent}
+        views={VIEWS}
+        current={current}
+      />
     </div>
   );
 }
