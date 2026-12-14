@@ -1,8 +1,12 @@
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import CvToolbar, { type Accent } from "../shared/CvToolbar";
+import { CareerTimeline, HBars, MiniBar, StatsRow } from "./charts";
 import { CheckIcon, MailIcon, PhoneIcon, PinIcon } from "../cv/Icons";
 import {
   alsoDelivered,
+  areaHighlights,
+  career,
+  contractStats,
   contractTotal,
   contracts,
   education,
@@ -10,6 +14,7 @@ import {
   languages,
   memberships,
   personal,
+  portfolioStats,
   profile,
   projects,
   skills,
@@ -138,6 +143,7 @@ function PageOne() {
 
           <section>
             <SectionHead num="02" title="Experience" />
+            <CareerTimeline segments={career.segments} years={career.years} />
             {experience.map((job) => (
               <article className={`acv-job${job.current ? " is-current" : ""}`} key={job.company}>
                 <div className="acv-job-head">
@@ -282,6 +288,19 @@ function PageTwo() {
       </header>
 
       <div className="acv-content">
+        <StatsRow
+          items={[
+            { value: String(contractStats.count), label: "Contracts executed" },
+            {
+              value: (contractStats.largest / 1e6).toFixed(1),
+              suffix: "M",
+              label: "Largest contract",
+              hint: "Al Rajhi housing",
+            },
+            { value: (contractStats.average / 1e6).toFixed(1), suffix: "M", label: "Average contract" },
+            { value: (contractStats.median / 1e6).toFixed(1), suffix: "M", label: "Median contract" },
+          ]}
+        />
         <table className="acv-table">
           <thead>
             <tr>
@@ -298,10 +317,15 @@ function PageTwo() {
                   <div className="p-ar" dir="rtl">
                     {c.ar}
                   </div>
-                  <div className="p-en">{c.en}</div>
-                  <div className="p-scope">{c.scope}</div>
+                  <div className="p-en">
+                    {c.en}
+                    <span className="p-scope">{c.scope}</span>
+                  </div>
                 </td>
-                <td className="amount">{SAR.format(c.amount)}</td>
+                <td className="amount">
+                  {SAR.format(c.amount)}
+                  <MiniBar value={c.amount} max={contractStats.largest} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -341,6 +365,19 @@ function PageThree() {
       </header>
 
       <div className="acv-content">
+        <StatsRow
+          items={[
+            { value: String(portfolioStats.projects), label: "Projects delivered" },
+            { value: SAR.format(portfolioStats.area), suffix: "m²", label: "Built-up area" },
+            {
+              value: String(portfolioStats.countries),
+              label: "Countries",
+              hint: "KSA · Egypt · UAE · Zambia",
+            },
+            { value: String(portfolioStats.systems), label: "Structural systems" },
+          ]}
+        />
+        <HBars title="Largest projects by built-up area" items={areaHighlights} />
         <div className="acv-projects">
           {projects.map((p) => (
             <article className="acv-card" key={p.name}>

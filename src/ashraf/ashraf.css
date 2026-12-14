@@ -301,6 +301,221 @@
   background: linear-gradient(90deg, var(--line), transparent);
 }
 
+/* ---------- KPI strip ---------- */
+
+.acv-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  border-top: 1.2px solid var(--ink);
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.85em;
+}
+
+.acv-kpi {
+  padding: 0.55em 0.7em 0.6em;
+  border-left: 1px solid var(--line);
+}
+
+.acv-kpi:first-child {
+  border-left: 0;
+  padding-left: 0;
+}
+
+.acv-kpi b {
+  display: block;
+  font-size: 1.32em;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--blue);
+}
+
+.acv-kpi b i {
+  font-style: normal;
+  font-size: 0.55em;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-left: 0.16em;
+  vertical-align: 0.15em;
+}
+
+.acv-kpi small {
+  display: block;
+  margin-top: 0.5em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.55em;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.acv-kpi-hint {
+  display: block;
+  margin-top: 0.3em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.5em;
+  letter-spacing: 0.04em;
+  color: color-mix(in srgb, var(--amber) 75%, var(--ink));
+}
+
+/* ---------- bar chart ---------- */
+
+.acv-chart {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0.7em 0.85em 0.8em;
+  margin-bottom: 0.85em;
+  background: linear-gradient(180deg, #fff, var(--tint));
+}
+
+.acv-chart-title {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 0.6em;
+}
+
+.acv-bars {
+  display: grid;
+  gap: 0.32em;
+}
+
+.acv-bar-row {
+  display: grid;
+  grid-template-columns: 9.6em minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6em;
+}
+
+.acv-bar-label {
+  font-size: 0.72em;
+  color: var(--ink2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.acv-bar-track {
+  display: block;
+  height: 0.4em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--blue) 9%, #fff);
+  overflow: hidden;
+}
+
+.acv-bar-track i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--blue) 78%, #fff), var(--blue));
+}
+
+.acv-bar-row:nth-child(1) .acv-bar-track i {
+  background: linear-gradient(90deg, var(--amber), color-mix(in srgb, var(--amber) 55%, var(--blue)));
+}
+
+.acv-bar-value {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.64em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.acv-bar-value em {
+  font-style: normal;
+  font-size: 0.85em;
+  color: var(--muted);
+  margin-left: 0.25em;
+}
+
+/* ---------- career timeline ---------- */
+
+.acv-tl {
+  margin-bottom: 0.95em;
+}
+
+.acv-tl-bar {
+  display: flex;
+  gap: 3px;
+  height: 1.45em;
+}
+
+.acv-tl-seg {
+  min-width: 0.35em;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--blue) 14%, #fff);
+  border: 1px solid color-mix(in srgb, var(--blue) 18%, transparent);
+}
+
+.acv-tl-seg.is-now {
+  background: linear-gradient(100deg, var(--blue) 8%, color-mix(in srgb, var(--blue) 78%, #000));
+  border-color: transparent;
+}
+
+.acv-tl-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3em 1.15em;
+  margin-top: 0.45em;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 0.56em;
+  letter-spacing: 0.05em;
+  color: var(--ink2);
+}
+
+.acv-tl-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+}
+
+.acv-tl-key i {
+  width: 0.75em;
+  height: 0.75em;
+  border-radius: 1px;
+  background: color-mix(in srgb, var(--blue) 24%, #fff);
+  flex: 0 0 auto;
+}
+
+.acv-tl-key i.is-now {
+  background: var(--blue);
+}
+
+.acv-tl-key em {
+  font-style: normal;
+  color: var(--muted);
+}
+
+.acv-tl-total {
+  margin-left: auto;
+  color: var(--amber);
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.92em;
+}
+
+/* ---------- mini bar in table ---------- */
+
+.acv-mini {
+  display: block;
+  height: 0.26em;
+  margin-top: 0.42em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--blue) 8%, #fff);
+  overflow: hidden;
+}
+
+.acv-mini i {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 70%, var(--blue)), var(--blue));
+}
+
 /* ---------- text blocks ---------- */
 
 .acv-lead {
@@ -815,10 +1030,18 @@
 }
 
 .acv-table .p-scope {
-  font-size: 0.7em;
-  line-height: 1.4;
+  display: inline;
+  margin-left: 0.5em;
+  font-size: 0.87em;
+  font-weight: 500;
   color: var(--muted);
-  margin-top: 0.05em;
+}
+
+.acv-table .p-scope::before {
+  content: "·";
+  margin-right: 0.45em;
+  color: var(--amber);
+  font-weight: 700;
 }
 
 .acv-table td.amount {

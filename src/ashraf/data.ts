@@ -40,7 +40,7 @@ export const experience: Job[] = [
       "Running the technical office end to end — inventory, quantity extracts, pricing, contracts and everything between.",
       "Manager of several key projects in parallel with the daily work of the technical office.",
       "Full-time management of large projects for successful delivery and for upgrading the company's classification.",
-      "Contract portfolio of SAR 212M+ across 15 projects for Qassim Municipality, Qassim University, Al Rajhi University housing, centres and schools.",
+      "Contract portfolio for Qassim Municipality, Qassim University, Al Rajhi University housing, centres and schools.",
     ],
   },
   {
@@ -310,13 +310,6 @@ export const projects: Project[] = [
     note: "With ECC — Lift Slab Misr",
   },
   {
-    name: "Ganin Facility Center",
-    place: "New Cairo · HGA Architects, Washington",
-    area: "—",
-    scope: "Structural design package delivered to an international architect",
-    note: "Contractor: REDCON",
-  },
-  {
     name: "Bantu Park Residential Complex",
     place: "Lusaka, Zambia",
     area: "12,000 m²",
@@ -340,10 +333,57 @@ export const projects: Project[] = [
 ];
 
 export const alsoDelivered = [
-  "Cardboard factory — 10th of Ramadan City (20,500 m²)",
-  "Warehouse for Union Aire — 33,800 m²",
-  "Strengthening of 10+ existing buildings",
-  "25+ residential buildings and villas across Cairo",
-  "Factories, malls, schools and bridge works",
-  "Structural system changes and retrofits",
+  "Union Aire warehouse — 33,800 m²",
+  "Industrial Development & Workers' Bank — 6,300 m²",
+  "Bantu Park complex — Lusaka, Zambia",
+  "Ganin Facility Center — HGA Architects, USA",
+  "Moon Valley 02 Mall — New Cairo",
+  "Pyramisa Blue Lagoon building — Hurghada",
+  "Cardboard factory — 10th of Ramadan City",
+  "Strengthening & retrofit of 10+ buildings",
 ];
+
+/* ------------------------------------------------------------------ */
+/* Statistics derived from the portfolio data above                    */
+/* ------------------------------------------------------------------ */
+
+const amounts = contracts.map((c) => c.amount).sort((a, b) => a - b);
+
+export const contractStats = {
+  count: contracts.length,
+  total: contractTotal,
+  largest: Math.max(...amounts),
+  smallest: Math.min(...amounts),
+  average: Math.round(contractTotal / contracts.length),
+  median: amounts[Math.floor(amounts.length / 2)],
+};
+
+const allAreas = [
+  51600, 33800, 31000, 14000, 12000, 7250, 7120, 6300, 4000, 2200, 1000, 900, 570, 170,
+];
+
+export const areaHighlights = [
+  { label: "Life Residence Complex", value: 51600 },
+  { label: "Union Aire warehouse", value: 33800 },
+  { label: "Second Technical School", value: 31000 },
+  { label: "Riyadh Heights complex", value: 14000 },
+  { label: "Bantu Park — Lusaka", value: 12000 },
+  { label: "KIA Motors HQ", value: 7250 },
+  { label: "Nkana Mall — Zambia", value: 7120 },
+  { label: "Industrial Development Bank", value: 6300 },
+];
+
+export const portfolioStats = {
+  projects: 41,
+  area: allAreas.reduce((a, b) => a + b, 0),
+  countries: 4,
+  systems: 6,
+};
+
+export const career = {
+  years: 16,
+  segments: [
+    { label: "Arabia Consulting", hint: "Design & supervision", years: 3, from: 2010, to: 2013 },
+    { label: "Msaken Aljazeera", hint: "Technical office & PM", years: 13, from: 2013, to: 2026 },
+  ],
+};
