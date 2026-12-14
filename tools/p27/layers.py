@@ -19,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 ASSETS = os.path.join(ROOT, "scene", "assets", "p27-lessons")
 PLATE = os.path.join(ASSETS, "plate30.png")
+CLEAN = os.path.join(ASSETS, "clean-2026.webp")   # the client's clean 2026, no man
 CREAM = np.array([244.0, 227.0, 194.0])
 
 DOOR = (528, 582)                  # the door frame / wall corner he leans on
@@ -92,6 +93,49 @@ def digit_alpha(spr):
     return np.clip((lum - 45.0) / (240.0 - 45.0), 0, 1)
 
 
+def clean_bg(plate):
+    """the client's clean 2026, registered onto the plate's own frame: the type is
+    matched on the first 2 and everything else follows from that single shift.
+    Where the clean file is a hair narrower than the plate the edge is repeated."""
+    if not os.path.exists(CLEAN):
+        return None
+    src = cv2.imread(CLEAN)
+    tpl_g = cv2.cvtColor(plate.astype(np.uint8), cv2.COLOR_RGB2GRAY)[250:800, 6:205].astype(np.float32)
+    best = (-9.0, None)
+    g = cv2.cvtColor(src, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    h, w = plate.shape[:2]
+    for s in np.arange(0.70, 0.78, 0.00125):
+        cc = cv2.resize(g, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+        if cc.shape[0] < tpl_g.shape[0] or cc.shape[1] < tpl_g.shape[1]:
+            continue
+        score = cv2.minMaxLoc(cv2.matchTemplate(cc, tpl_g, cv2.TM_CCOEFF_NORMED))[1]
+        if score > best[0]:
+            best = (score, s)
+    score, s = best
+    if s is None:
+        return None
+    cr = cv2.resize(g, None, fx=s, fy=s, interpolation=cv2.INTER_AREA).astype(np.float32)
+    _, _, _, loc = cv2.minMaxLoc(cv2.matchTemplate(cr, tpl_g, cv2.TM_CCOEFF_NORMED))
+    M = np.array([[1, 0, 6 - loc[0]], [0, 1, 250 - loc[1]]], np.float32)
+    rgb = cv2.cvtColor(src, cv2.COLOR_BGR2RGB)
+    rgb = cv2.resize(rgb, None, fx=s, fy=s, interpolation=cv2.INTER_AREA)
+    out = cv2.warpAffine(rgb, M, (w, h), flags=cv2.INTER_LINEAR | cv2.WARP_INVERSE_MAP,
+                         borderMode=cv2.BORDER_REPLICATE)
+    # the last digit belongs to the year element (it is what turns into the 7), so
+    # the plate carries the same 6 the film draws, on the same wall, in the same
+    # place — anything else peeks out from under the 7
+    yr = np.load(os.path.join(ASSETS, "year.npz"))
+    six_a = yr["six"].astype(np.float32)
+    sx, sy, sw, sh = [int(v) for v in yr["slot"]]
+    ex0, ex1, ey0, ey1 = sx - 10, sx + sw + 10, sy - 6, sy + sh + 20
+    for y in range(ey0, ey1):
+        k = np.linspace(0, 1, ex1 - ex0 + 1).reshape(-1, 1)
+        out[y, ex0:ex1 + 1] = out[y, ex0 - 1][None, :] * (1 - k) + out[y, ex1 + 1][None, :] * k
+    sub = six_a[..., None]
+    out[sy:sy + sh, sx:sx + sw] = out[sy:sy + sh, sx:sx + sw] * (1 - sub) + CREAM * sub
+    print(f"clean 2026 · scale {s:.4f} · shift {6-loc[0]:+.0f},{250-loc[1]:+.0f} · match {score:.3f}")
+    return out.astype(np.float32)
+
 def build():
     img = cv2.cvtColor(cv2.imread(PLATE), cv2.COLOR_BGR2RGB).astype(np.float32)
     h, w = img.shape[:2]
@@ -135,140 +179,16 @@ def build():
                         a=a[by0:by1, bx0:bx1].astype(np.float16),
                         box=np.array((bx0, by0, bx1, by1)))
 
-    m = m_all                                     # the plate loses him *and* his shadow
-    bg = raw.copy()
-    mimg = img          # the bleached layer, for the debug matte
-    img = raw           # the photograph itself, for everything rebuilt in the plate
-    y0, y1 = DIG_Y
-    cream = cream_key(img, grow=2)
-    xs_all = np.arange(w)
-
-    band = np.arange(max(by0, y0), min(by1, y1))
-
-    # 1a. band of the digits: the wall is rebuilt row by row from the wall that is
-    #     visible, smoothed along the row so it never steps against the photo
-    for y in band:
-        row_t = m[y] > 0
-        if not row_t.any():
-            continue
-        xk = np.where((~row_t) & (~cream[y]))[0]
-        if len(xk) < 8:
-            continue
-        prof = np.stack([np.interp(xs_all, xk, img[y, xk, c]) for c in range(3)], 1).astype(np.float32)
-        prof = cv2.blur(prof.reshape(1, w, 3), (41, 1)).reshape(w, 3)
-        bg[y, row_t] = prof[row_t]
-
-    # 1b. ... then each column of the band is bridged vertically too, because the
-    #     gaps between the glyphs run up and down, not across; averaging the two
-    #     keeps the local tone and kills the stepped edges
-    for x in range(bx0, bx1):
-        col = m[band, x] > 0
-        if not col.any():
-            continue
-        yk = band[(~col) & (~cream[band, x])]
-        if len(yk) < 4:
-            continue
-        yi = band[col]
-        for c in range(3):
-            bg[yi, x, c] = 0.5 * bg[yi, x, c] + 0.5 * np.interp(yi, yk, img[yk, x, c])
-
-    # 1c. the floor is a smooth vertical wash: every row of it is filled with
-    #     that row's own median, so no column ever drags a bright edge downwards
-    #     and no shape is left standing where he stood
-    # 1c. the floor is a smooth vertical wash: every row is filled from its own
-    #     dark floor tone, bridged from the rims of each hole and eased in so no
-    #     outline of him is left standing where he stood
-    lum = img.mean(2)
-    for y in range(max(by0, y1 - 30), by1):
-        row_t = m[y] > 0
-        if not row_t.any():
-            continue
-        vals = img[y][(~row_t) & (lum[y] < 60.0)]
-        if len(vals) < 12:
-            vals = img[y][(~row_t) & (lum[y] < 90.0)]
-        if len(vals) < 12:
-            vals = img[y][~row_t]
-        if len(vals) == 0:
-            continue
-        med = np.percentile(vals, 30, axis=0)
-        xk = np.where(~row_t)[0]
-        if len(xk) < 2:
-            continue
-        edges = np.flatnonzero(np.diff(np.r_[0, row_t.astype(np.int8), 0]))
-        for xl, xr in zip(edges[::2], edges[1::2] - 1):
-            if xr <= xl:
-                bg[y, xl:xr + 1] = med
-                continue
-            t = (np.arange(xl, xr + 1) - xl) / float(xr - xl)
-            wgt = np.sin(np.pi * t)[:, None] ** 0.7
-            bridged = np.stack([np.interp(np.arange(xl, xr + 1), xk, img[y, xk, c])
-                                for c in range(3)], 1)
-            fill = bridged * (1 - wgt) + med[None, :] * wgt
-            k = float(np.clip((y - (y1 - 30)) / 26.0, 0.0, 1.0))
-            bg[y, xl:xr + 1] = bg[y, xl:xr + 1] * (1 - k) + fill * k
-
-    # 1d. above the type only the door column had to go, so those rows are
-    #     bridged across from the wall on either side
-    for y in range(max(by0, 0), min(by1, y0)):
-        row_t = m[y] > 0
-        if not row_t.any():
-            continue
-        xk = np.where(~row_t)[0]
-        if len(xk) < 2:
-            continue
-        xi = np.where(row_t)[0]
-        for c in range(3):
-            bg[y, xi, c] = np.interp(xi, xk, img[y, xk, c])
-
-    # 3. the printed type, rebuilt clean from its own cleanest parts:
-    #    · the first 2 was never covered — leave it exactly as printed
-    #    · the 0 is its own top-left quadrant mirrored both ways (the wall fell
-    #      across its lower right, so only that quadrant is trustworthy)
-    #    · the third 2 is the first 2 again — same glyph, same rows
-    #    · the 6 is the client's own 6, the very one the year is drawn from
-    two = img[y0:y1, 18:181]
-    bg[y0:y1, 407:570] = two[:, :163]
-
-    nh_, nw_ = y1 - y0, 160
-    rows_, cols_ = np.arange(nh_), np.arange(nw_)
-    src_r = np.where(rows_ < nh_ // 2, rows_, (nh_ - 1) - rows_)
-    src_c = np.where(cols_ < nw_ // 2, cols_, (nw_ - 1) - cols_)
-    zero = img[y0 + src_r][:, 211 + src_c]
-    bg[y0:y1, 211:371] = zero
-
-    yr = np.load(os.path.join(ASSETS, "year.npz"))
-    six_a = yr["six"].astype(np.float32)
-    sx, sy, sw, sh = [int(v) for v in yr["slot"]]
-    sub6 = six_a[..., None]
-    bg[sy:sy + sh, sx:sx + sw] = bg[sy:sy + sh, sx:sx + sw] * (1 - sub6) + CREAM * sub6
-
-    # 4. their خيال on the floor, drawn the way the film draws it
-    restore = np.clip(cv2.GaussianBlur(m.astype(np.float32), (0, 0), 4.0) * 1.4, 0.0, 1.0)
-
-    def ghost(alpha, x, ytop):
-        hh, ww = alpha.shape[:2]
-        ra = alpha[::-1]
-        gh = max(1, int(round(hh * REF_SQUASH)))
-        ra = cv2.GaussianBlur(cv2.resize(ra, (ww, gh), interpolation=cv2.INTER_AREA), (0, 0), 3.0)
-        dy = hh * REF_SQUASH * np.arange(gh) / max(1, gh - 1)
-        fall = REF_A0 * np.exp(-dy / REF_TAU) * np.clip((REF_LEN - dy) / 60.0, 0.0, 1.0)
-        # only where the photograph's own خيال was cut away with him: everywhere
-        # else the real reflection is still there and drawing it again doubles it
-        add = (ra * fall[:, None])[..., None] * restore[ytop:ytop + gh, x:x + ww][..., None]
-        x2, y2_ = min(w, x + ww), min(h, ytop + gh)
-        if x2 <= x or y2_ <= ytop:
-            return
-        a_ = add[:y2_ - ytop, :x2 - x]
-        bg[ytop:y2_, x:x2] = bg[ytop:y2_, x:x2] * (1 - a_) + CREAM * a_
-
-    ghost(digit_alpha(two), 18, y1 + 2)
-    ghost(digit_alpha(zero), 211, y1 + 2)
-    ghost(digit_alpha(two), 407, y1 + 2)
-    ghost(six_a, sx, sy + sh + 2)
+    bg = clean_bg(raw)
+    if bg is None:               # no clean file: keep the photograph as it is
+        bg = raw.copy()
+    cv2.imwrite(os.path.join(ASSETS, "clean-2026-plate.png"),
+                np.clip(bg, 0, 255).astype(np.uint8)[..., ::-1])
+    m = m_all
 
     cv2.imwrite(os.path.join(ASSETS, "bg.png"), np.clip(bg, 0, 255).astype(np.uint8)[..., ::-1])
     cv2.imwrite("/tmp/layers_matte.png",
-                np.clip(mimg * 0.30 + a[..., None] * 150.0, 0, 255).astype(np.uint8)[..., ::-1])
+                np.clip(img * 0.30 + a[..., None] * 150.0, 0, 255).astype(np.uint8)[..., ::-1])
     cv2.imwrite("/tmp/layers_bg.png", np.clip(bg, 0, 255).astype(np.uint8)[..., ::-1])
     print("wrote man.npz, bg.png")
 
