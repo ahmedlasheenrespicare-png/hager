@@ -373,6 +373,44 @@ export const areaHighlights = [
   { label: "Industrial Development Bank", value: 6300 },
 ];
 
+/* series for the drawn figures */
+export const contractValueSeries = contracts.map((c, i) => ({
+  label: String(i + 1).padStart(2, "0"),
+  value: c.amount,
+  title: c.en,
+}));
+
+const nextFour = 27500000 + 23580056 + 19256428 + 11908206;
+
+export const valueConcentration = [
+  { label: "Al Rajhi housing", value: 68780000, tone: "accent" as const },
+  { label: "Next 4 contracts", value: nextFour, tone: "hatch" as const },
+  { label: "Remaining 10", value: contractTotal - 68780000 - nextFour, tone: "light" as const },
+];
+
+export const areaByCountry = [
+  { label: "Egypt", value: 107790, tone: "solid" as const },
+  { label: "U.A.E.", value: 31000, tone: "hatch" as const },
+  { label: "Zambia", value: 19120, tone: "light" as const },
+  { label: "Saudi Arabia", value: 14000, tone: "accent" as const },
+];
+
+export const careerSlices = [
+  { label: "Arabia — 3 yrs", value: 3, tone: "light" as const },
+  { label: "Msaken — 13 yrs", value: 13, tone: "accent" as const },
+];
+
+export const areaHighlightsShort = [
+  { label: "Life Residence", value: 51600 },
+  { label: "Union Aire", value: 33800 },
+  { label: "Technical School", value: 31000 },
+  { label: "Riyadh Heights", value: 14000 },
+  { label: "Bantu Park", value: 12000 },
+  { label: "KIA Motors HQ", value: 7250 },
+  { label: "Nkana Mall", value: 7120 },
+  { label: "Industrial Bank", value: 6300 },
+];
+
 export const portfolioStats = {
   projects: 41,
   area: allAreas.reduce((a, b) => a + b, 0),

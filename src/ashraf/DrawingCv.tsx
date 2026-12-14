@@ -1,13 +1,17 @@
 import { useRef, useState, type ReactNode } from "react";
 import CvToolbar, { type Accent } from "../shared/CvToolbar";
 import { VIEWS } from "../shared/views";
-import { HBars, MiniBar, StatsRow } from "./charts";
+import { MiniBar, StatsRow } from "./charts";
+import { ColumnSchedule, Donut, FigCaption } from "./drawings";
 import { SheetStage, useFitPage } from "./sheet";
 import {
   alsoDelivered,
-  areaHighlights,
+  areaByCountry,
+  areaHighlightsShort,
+  careerSlices,
   contractStats,
   contractTotal,
+  contractValueSeries,
   contracts,
   education,
   experience,
@@ -19,6 +23,7 @@ import {
   projects,
   skills,
   software,
+  valueConcentration,
 } from "./data";
 import "./drawing.css";
 
@@ -139,13 +144,22 @@ function PageOne() {
                 </div>
               </article>
             ))}
-            <div className="ds-dim">
-              <div className="ds-dim-seg" style={{ flex: 3 }}>
-                <span>2010 — 2013 · Arabia</span>
+            <div className="dsg-inline">
+              <div className="ds-dim" style={{ flex: 1, marginTop: 0 }}>
+                <div className="ds-dim-seg" style={{ flex: 3 }}>
+                  <span>2010 — 2013 · Arabia</span>
+                </div>
+                <div className="ds-dim-seg is-now" style={{ flex: 13 }}>
+                  <span>2013 — 2026 · Msaken</span>
+                </div>
               </div>
-              <div className="ds-dim-seg is-now" style={{ flex: 13 }}>
-                <span>2013 — 2026 · Msaken Aljazeera</span>
-              </div>
+              <Donut
+                id="career"
+                slices={careerSlices}
+                centerValue="16"
+                centerLabel="YEARS"
+                legend={false}
+              />
             </div>
           </Sec>
 
@@ -280,6 +294,22 @@ function PageTwo() {
         ]}
       />
 
+      <div className="dsg-row">
+        <figure className="dsg-fig">
+          <FigCaption no="01">Contract value by agreement · SAR</FigCaption>
+          <ColumnSchedule items={contractValueSeries} captionUnit="SAR" />
+        </figure>
+        <figure className="dsg-fig">
+          <FigCaption no="02">Value concentration</FigCaption>
+          <Donut
+            id="value"
+            slices={valueConcentration}
+            centerValue="212.3M"
+            centerLabel="SAR"
+          />
+        </figure>
+      </div>
+
       <table className="ds-sched">
         <thead>
           <tr>
@@ -343,7 +373,31 @@ function PageThree() {
         ]}
       />
 
-      <HBars title="Largest projects by built-up area" items={areaHighlights} />
+      <div className="dsg-row">
+        <figure className="dsg-fig">
+          <FigCaption no="03">Built-up area by country · m²</FigCaption>
+          <Donut
+            id="area"
+            slices={areaByCountry}
+            centerValue="171,910"
+            centerLabel="M² TOTAL"
+          />
+        </figure>
+        <figure className="dsg-fig">
+          <FigCaption no="04">Largest projects</FigCaption>
+          <div className="dsg-rows">
+            {areaHighlightsShort.map((a) => (
+              <div className="dsg-rowline" key={a.label}>
+                <span>{a.label}</span>
+                <i>
+                  <b style={{ width: `${(a.value / 51600) * 100}%` }} />
+                </i>
+                <em>{SAR.format(a.value)}</em>
+              </div>
+            ))}
+          </div>
+        </figure>
+      </div>
 
       <table className="ds-proj-sched">
         <thead>

@@ -32,7 +32,7 @@ export function HBars({
   unit = "m²",
   max,
 }: {
-  title: string;
+  title?: string;
   items: { label: string; value: number }[];
   unit?: string;
   max?: number;
@@ -40,7 +40,7 @@ export function HBars({
   const top = max ?? Math.max(...items.map((i) => i.value));
   return (
     <div className="acv-chart">
-      <div className="acv-chart-title">{title}</div>
+      {title ? <div className="acv-chart-title">{title}</div> : null}
       <div className="acv-bars">
         {items.map((i) => (
           <div className="acv-bar-row" key={i.label}>
