@@ -30,9 +30,10 @@ subject:
   expression:         calm_contemplative_neutral
   skin_texture:       natural_pores_fine_lines_and_subtle_imperfections_with_dewy_highlights
 
-hair:
-  color:              black-brown with warm brown highlights
-  highlight_placement: tight glossy curls with loose strands draped across forehead and cheek
+hair:   # corrected 2026-12-14 — must be his own cut, no strands over the face
+  color:              black-brown with warm highlights
+  cut:                short glossy black curly hair, tight tapered sides, soft natural volume on top,
+                      matte finish, no long strands falling across the face
   appearance:         fine_individual_curls_catching_warm_back_and_side_light
 
 lighting_and_color:
@@ -49,6 +50,12 @@ style_and_mood:
 ```
 
 Final line of the source kept: replace the face with our character's, highlighted brown hair, **9:16**.
+
+## Takes
+
+- `warm-closeup-3.png` — near-profile 3/4 (source angle), ref = `ref-character-source.png`
+- `warm-closeup-4.png` — near-profile 3/4, refs = user upload + `character-face-ref.png`
+- `warm-closeup-5.png` — frontal (extra take, likeness readable), ref = `character-face-ref.png`
 
 ## Notes
 
