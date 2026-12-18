@@ -6,7 +6,14 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "render:coffee": "node tools/render-coffee.mjs",
+    "beats": "node tools/detect-beats.mjs",
+    "render:wall": "node tools/render-wall.mjs",
+    "render:wall2": "bash tools/wall2.sh",
+    "render:wall3": "bash tools/wall3.sh",
+    "camera": "node tools/camera-pass.mjs",
+    "render:wall4": "bash tools/wall4.sh"
   },
   "dependencies": {
     "clsx": "2.1.1",
@@ -16,6 +23,7 @@
     "tailwind-merge": "3.4.0"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "^1.2.1",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.17",
     "@types/react": "19.2.7",
