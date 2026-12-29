@@ -881,6 +881,37 @@
   margin-bottom: 0.15em;
 }
 
+
+/* brands */
+
+.mc-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding: 0.18em 0;
+  font-size: 0.56em;
+  border-bottom: 1px dotted var(--line);
+}
+
+.mc-brand b {
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.mc-brand span {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+
+.mc-brand.is-active b {
+  color: var(--accent);
+}
+
 /* ---------- footer ---------- */
 
 .mc-foot {

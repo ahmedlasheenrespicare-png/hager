@@ -5,13 +5,13 @@ import { SheetStage, useFitPage } from "../ashraf/sheet";
 import {
   agencies,
   award,
+  brands,
   courses,
   coverage,
   education,
   experience,
   languages,
   personal,
-  previousBrands,
   profile,
   skills,
   strengths,
@@ -370,25 +370,13 @@ function PageTwo() {
 
         <aside className="th-rail">
           <section>
-            <div className="th-block-title">Principals</div>
-            <div className="th-lines-mini">
-              {agencies.map((a) => (
-                <div className="th-line-mini" key={a.name}>
-                  <span>{a.name}</span>
-                  <em>{a.focus}</em>
-                </div>
-              ))}
-            </div>
-            <div className="th-block-title" style={{ marginTop: "0.55em" }}>
-              Previous
-            </div>
-            <div className="th-tags">
-              {previousBrands.map((b) => (
-                <span className="th-tag" key={b}>
-                  {b}
-                </span>
-              ))}
-            </div>
+            <div className="th-block-title">Brands handled</div>
+            {brands.map((b) => (
+              <div className={`th-brand${b.active ? " is-active" : ""}`} key={b.name}>
+                <b>{b.name}</b>
+                <span>{b.focus}</span>
+              </div>
+            ))}
           </section>
 
           <section>

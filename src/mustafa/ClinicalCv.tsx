@@ -3,15 +3,14 @@ import CvToolbar, { type Accent } from "../shared/CvToolbar";
 import { VIEWS } from "../shared/views";
 import { SheetStage, useFitPage } from "../ashraf/sheet";
 import {
-  agencies,
   award,
+  brands,
   courses,
   coverage,
   education,
   experience,
   languages,
   personal,
-  previousBrands,
   profile,
   skills,
   strengths,
@@ -370,25 +369,13 @@ function PageTwo() {
 
         <aside className="mc-side">
           <section>
-            <div className="mc-side-title">Principal agencies</div>
-            <div className="mc-principals">
-              {agencies.map((a) => (
-                <div className="mc-principal" key={a.name}>
-                  <b>{a.name}</b>
-                  <span>{a.focus}</span>
-                </div>
-              ))}
-            </div>
-            <div className="mc-mini-title" style={{ marginTop: "0.6em" }}>
-              Previous brands
-            </div>
-            <div className="mc-pills">
-              {previousBrands.map((b) => (
-                <span className="mc-pill" key={b}>
-                  {b}
-                </span>
-              ))}
-            </div>
+            <div className="mc-side-title">Brands handled</div>
+            {brands.map((b) => (
+              <div className={`mc-brand${b.active ? " is-active" : ""}`} key={b.name}>
+                <b>{b.name}</b>
+                <span>{b.focus}</span>
+              </div>
+            ))}
           </section>
 
           <section>

@@ -134,3 +134,17 @@ export const agencies = [
 ];
 
 export const previousBrands = ["Lemaitre (USA)", "Jotec (Germany)", "AngioDynamics", "EvenMore"];
+
+/** Every brand on the record — the two principals held today sit at the top. */
+export type Brand = { name: string; focus: string; active: boolean };
+
+export const brands: Brand[] = [
+  { name: "Edwards Lifesciences", focus: "Heart valves", active: true },
+  { name: "Cordis", focus: "Cardiology", active: true },
+  { name: "Argon Medical", focus: "Interventional", active: true },
+  { name: "Sterylab", focus: "Radiology", active: true },
+  { name: "Lemaitre (USA)", focus: "Vascular grafts & catheters", active: false },
+  { name: "Jotec (Germany)", focus: "Stent grafts", active: false },
+  { name: "AngioDynamics", focus: "Dialysis catheters", active: false },
+  { name: "EvenMore", focus: "Dialysis catheters", active: false },
+];

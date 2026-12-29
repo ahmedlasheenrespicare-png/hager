@@ -565,6 +565,43 @@
   color: var(--ink);
 }
 
+
+/* brands */
+
+.jr-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding: 0.16em 0;
+  border-bottom: 1px solid var(--rule-soft);
+}
+
+.jr-brand b {
+  font-family: var(--font-display);
+  font-size: 0.92em;
+  font-weight: 400;
+  color: var(--ink);
+}
+
+.jr-brand span {
+  font-family: var(--font-mono);
+  font-size: 0.4em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+
+.jr-brand.is-active b {
+  color: var(--accent);
+}
+
+.jr-brand.is-active b::after {
+  content: " ·";
+  color: var(--accent);
+}
+
 /* ---------- footer ---------- */
 
 .jr-foot {

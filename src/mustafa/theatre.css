@@ -667,6 +667,37 @@
   color: var(--ink-2);
 }
 
+
+/* brands */
+
+.th-brand {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.45em;
+  padding: 0.18em 0;
+  font-size: 0.55em;
+  border-bottom: 1px solid rgba(226, 244, 244, 0.07);
+}
+
+.th-brand b {
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.th-brand span {
+  font-family: var(--font-mono);
+  font-size: 0.82em;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+  text-align: right;
+}
+
+.th-brand.is-active b {
+  color: var(--accent);
+}
+
 /* ---------- footer ---------- */
 
 .th-foot {
