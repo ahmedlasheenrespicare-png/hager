@@ -1,0 +1,316 @@
+/* ============================================================
+   CV design 05 — variants.
+   “plate”  (default) charcoal band over a white sheet  → fusion.css
+   “spine”  charcoal index strip down the left edge, white hero
+   “board”  sheet mounted on a charcoal board, orange hero
+   ============================================================ */
+
+/* ---------- variant B · spine ---------- */
+
+.fx-root[data-variant="spine"] .fx-page {
+  display: grid;
+  grid-template-columns: 26mm minmax(0, 1fr);
+}
+
+.fx-root[data-variant="spine"] .fx-sheet {
+  min-width: 0;
+}
+
+.fx-spine {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9mm 0 0;
+  overflow: hidden;
+  color: #fff;
+  background: linear-gradient(180deg, var(--charcoal) 0%, var(--charcoal-2) 100%);
+}
+
+.fx-spine::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.06) 0 1px, transparent 1px 5mm);
+}
+
+.fx-spine::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 2px;
+  height: 100%;
+  background: var(--orange);
+  opacity: 0.6;
+}
+
+.fx-spine > * {
+  position: relative;
+}
+
+.fx-spine-mark {
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--orange);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  padding: 5px 6px;
+}
+
+.fx-spine-name {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #fff;
+  white-space: nowrap;
+}
+
+.fx-spine-rule {
+  writing-mode: vertical-rl;
+  width: 1px;
+  height: 18mm;
+  background: rgba(255, 255, 255, 0.28);
+}
+
+.fx-spine-no {
+  width: 26mm;
+  padding: 7px 0 6px;
+  text-align: center;
+  font-family: "IBM Plex Mono", ui-monospace, monospace;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: #fff;
+  background: var(--orange);
+}
+
+/* white hero */
+
+.fx-root[data-variant="spine"] .fx-hero {
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 3px solid var(--charcoal);
+  padding: 11mm 12mm 7mm 10mm;
+}
+
+.fx-root[data-variant="spine"] .fx-hero::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(25, 29, 33, 0.07) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(25, 29, 33, 0.07) 0 1px, transparent 1px 5mm);
+}
+
+.fx-root[data-variant="spine"] .fx-hero::after {
+  background: var(--orange);
+  opacity: 0.1;
+}
+
+.fx-root[data-variant="spine"] .fx-hero-top {
+  color: var(--muted);
+}
+
+.fx-root[data-variant="spine"] .fx-badge {
+  background: var(--charcoal);
+  color: #fff;
+}
+
+.fx-root[data-variant="spine"] .fx-name {
+  color: var(--charcoal);
+}
+
+.fx-root[data-variant="spine"] .fx-role {
+  color: rgba(25, 29, 33, 0.82);
+}
+
+.fx-root[data-variant="spine"] .fx-disc {
+  color: var(--muted);
+}
+
+.fx-root[data-variant="spine"] .fx-section {
+  color: rgba(25, 29, 33, 0.62);
+}
+
+/* charcoal stat slab */
+
+.fx-root[data-variant="spine"] .fx-stats,
+.fx-root[data-variant="board"] .fx-stats {
+  border-bottom: 0;
+  background: var(--charcoal);
+}
+
+.fx-root[data-variant="spine"] .fx-stat,
+.fx-root[data-variant="board"] .fx-stat {
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.fx-root[data-variant="spine"] .fx-stat b,
+.fx-root[data-variant="board"] .fx-stat b {
+  color: #fff;
+}
+
+.fx-root[data-variant="spine"] .fx-stat small,
+.fx-root[data-variant="board"] .fx-stat small {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+/* white page head */
+
+.fx-root[data-variant="spine"] .fx-head {
+  color: var(--ink);
+  background: var(--paper);
+  border-bottom: 3px solid var(--charcoal);
+  padding: 9mm 12mm 6mm 10mm;
+}
+
+.fx-root[data-variant="spine"] .fx-head::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(25, 29, 33, 0.07) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(25, 29, 33, 0.07) 0 1px, transparent 1px 5mm);
+}
+
+.fx-root[data-variant="spine"] .fx-head::after {
+  background: var(--orange);
+  opacity: 0.1;
+}
+
+.fx-root[data-variant="spine"] .fx-head-meta {
+  color: var(--muted);
+}
+
+.fx-root[data-variant="spine"] .fx-head-meta b {
+  color: var(--charcoal);
+}
+
+.fx-root[data-variant="spine"] .fx-content {
+  padding-left: 10mm;
+}
+
+.fx-root[data-variant="spine"] .fx-body {
+  padding-left: 10mm;
+}
+
+.fx-root[data-variant="spine"] .fx-tb:first-child {
+  padding-left: 0.8em;
+}
+
+/* ---------- variant C · board ---------- */
+
+.fx-root[data-variant="board"] {
+  background:
+    radial-gradient(760px 460px at 82% -6%, rgba(226, 96, 27, 0.24), transparent 62%),
+    linear-gradient(180deg, #232a30 0%, #171c20 55%, #101417 100%);
+}
+
+.fx-root[data-variant="board"] .fx-page {
+  padding: 6mm;
+  background: #15191d;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.4),
+    0 26px 60px -22px rgba(0, 0, 0, 0.75);
+}
+
+.fx-root[data-variant="board"] .fx-sheet {
+  background: var(--paper);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+/* orange hero */
+
+.fx-root[data-variant="board"] .fx-hero {
+  color: var(--charcoal);
+  background: linear-gradient(135deg, var(--orange) 0%, color-mix(in srgb, var(--orange) 82%, #000) 100%);
+}
+
+.fx-root[data-variant="board"] .fx-hero::before {
+  background-image:
+    repeating-linear-gradient(0deg, rgba(25, 29, 33, 0.09) 0 1px, transparent 1px 5mm),
+    repeating-linear-gradient(90deg, rgba(25, 29, 33, 0.09) 0 1px, transparent 1px 5mm);
+}
+
+.fx-root[data-variant="board"] .fx-hero::after {
+  background: var(--charcoal);
+  opacity: 0.1;
+}
+
+.fx-root[data-variant="board"] .fx-hero-top {
+  color: rgba(25, 29, 33, 0.66);
+}
+
+.fx-root[data-variant="board"] .fx-badge {
+  background: var(--charcoal);
+  color: #fff;
+}
+
+.fx-root[data-variant="board"] .fx-name {
+  color: var(--charcoal);
+}
+
+.fx-root[data-variant="board"] .fx-name em {
+  color: #fff;
+}
+
+.fx-root[data-variant="board"] .fx-role {
+  color: rgba(25, 29, 33, 0.86);
+}
+
+.fx-root[data-variant="board"] .fx-role i {
+  background: var(--charcoal);
+}
+
+.fx-root[data-variant="board"] .fx-disc {
+  color: rgba(25, 29, 33, 0.66);
+}
+
+.fx-root[data-variant="board"] .fx-disc b {
+  color: #fff;
+}
+
+.fx-root[data-variant="board"] .fx-section {
+  color: rgba(25, 29, 33, 0.74);
+}
+
+.fx-root[data-variant="board"] .fx-head::after {
+  opacity: 0.2;
+}
+
+/* orange rule over the title block */
+
+.fx-root[data-variant="board"] .fx-tb {
+  border-top: 2px solid var(--orange);
+}
+
+/* ---------- toolbar with seven designs ---------- */
+
+@media (max-width: 1180px) {
+  .cv-toolbar {
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: calc(100vw - 24px);
+    border-radius: 22px;
+    padding: 9px 12px;
+    gap: 9px;
+  }
+}
+
+/* ---------- print ---------- */
+
+@media print {
+  .fx-root[data-variant="board"] .fx-page {
+    padding: 0 !important;
+    background: #fff !important;
+  }
+  .fx-root[data-variant="board"] .fx-sheet {
+    box-shadow: none !important;
+  }
+  .fx-spine {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
